@@ -4,6 +4,63 @@ A patient-facing SMART on FHIR app for GitHub Pages. Patients sign in to the SMA
 
 The app is read-only against FHIR. It does not write to the medical record.
 
+
+## Submission requirements
+
+These sections map the app and repository to the five required HL7 recording areas and the optional Kill the Clipboard feature. The live demonstration and code walkthrough are in the recorded presentation; this README is supporting documentation.
+
+### Requirement 1: Working app and clear purpose
+
+The app is a patient-facing oncology symptom tracker built on SMART on FHIR. A patient signs in through the SMART Health IT R4 sandbox, reviews record data the app is allowed to read, and records symptoms between visits using a date, time, symptom, and PRO-CTCAE severity. The app turns those entries into a longitudinal chart, category filters, summary statistics, a de-identified CSV, and a shareable International Patient Summary.
+
+The problem is the gap between visits: symptoms that occur at home are often not captured in a structured way. The app gives the patient a place to record them and a deliberate way to share them. It is not a diagnostic tool, an EHR replacement, or an automatic monitoring service.
+
+- Live patient sign-in: https://gingeranela.github.io/onco-symptom-app/launch.html
+- App after sign-in: https://gingeranela.github.io/onco-symptom-app/
+- Repository: https://github.com/GingerAnela/onco-symptom-app
+
+### Requirement 2: FHIR data retrieval and use
+
+The app uses FHIR R4 reads only. After authorization, `index.html` calls `FHIR.oauth2.ready()`, reads the patient context, and calls `client.patient.read()` for the Patient resource. It then queries the FHIR server for the resources the patient authorized: Observations for selected laboratory and vital-sign LOINC codes, Conditions, AllergyIntolerances, MedicationRequests, and Immunizations. The record sections render those resources; the patient identity comes from the Patient resource.
+
+The app does not create, update, or delete FHIR resources. Symptom entries are stored in browser `localStorage`, not written to the FHIR server. The shared International Patient Summary is assembled in the browser because the sandbox does not expose `Patient/$summary`.
+
+### Requirement 3: SMART workflow and settings
+
+This is a patient standalone launch, not an EHR launch. `launch.html` constructs the sandbox `iss`, then calls `FHIR.oauth2.authorize()` with these settings:
+
+| Setting | Value in this app |
+| --- | --- |
+| Launch type | Patient standalone (`launchOptions[0] = 3`) |
+| FHIR server base URL (`iss`) | A sandbox URL built from `https://launch.smarthealthit.org/v/r4/sim/` plus the encoded launch options |
+| Client ID | `my_web_app` |
+| Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read` |
+| Redirect URI | `index.html` |
+| Authorization call | `FHIR.oauth2.authorize()` in `launch.html` |
+| Return and initialization | `FHIR.oauth2.ready()` in `index.html` |
+
+In production, the app is registered with the organization that operates the authorization server for the FHIR endpoint named by `iss`. Registration binds the client ID to the exact redirect URI. This demo uses the sandbox public client `my_web_app`, so no client secret is stored in the repository.
+
+The app completes the SMART authorization-code flow. The browser is sent to the authorization server named by `iss`; after the user authorizes the request, the app returns to `index.html` with an authorization code and state. `FHIR.oauth2.ready()` completes the token exchange and supplies the authorized client and patient context. The app does not read from an open FHIR server or skip authorization.
+
+### Requirement 4: Accurate and understandable information
+
+Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says it could not load, while a successful query with no resources says none are recorded. The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
+
+The app states its limits in the interface and documentation. Results are limited to the LOINC codes the app requests, not the whole chart. Symptoms are patient-reported and stored locally. Sharing is manual. The app does not provide real-time provider monitoring, diagnosis, or treatment advice.
+
+### Requirement 5: Responsible development
+
+Development used synthetic sandbox data only. The app is read-only against FHIR, requests the minimum read scopes needed for the features it demonstrates, and does not write to the medical record. Access tokens and token responses are not displayed in the interface or documentation. The recording avoids showing tokens, passwords, or secrets.
+
+Symptom data stays in the browser unless the patient exports a CSV or creates a health link. The CSV uses a random study ID and omits direct identifiers, but it is not automatically anonymous; small samples and exact dates can still permit re-identification. The downloaded `ips.txt` is a static public file on GitHub Pages, so the current demonstration uses sandbox data only. Research use requires IRB or privacy review, consent, retention rules, and a production architecture with authentication and audit logging.
+
+### Requirement 6: Kill the Clipboard
+
+The app includes a patient-controlled sharing feature that reduces repeated data entry. **Create health link** assembles an International Patient Summary that includes the patient record, problems, allergies, medications, immunizations, selected results, and the patient's symptom Observations and narrative symptom section. It encrypts the bundle, creates a SMART Health Link and QR code, and lets the patient give the link or QR code to a clinician instead of repeating the same history on paper.
+
+What works today: the app creates the encrypted payload, downloads `ips.txt`, generates the link and QR code, and a SMART Health Link viewer can open the summary after the file is committed to the repository. What is planned: selective sharing by symptom, result, vital sign, or whole chart, with a separate bundle and key for each link; expiration, revocation, and passcode options; and hosting that does not require manually committing a new `ips.txt` for every link. The current static app does not push data to a provider or EHR automatically.
+
 ## What patients can do
 
 - See their name, gender, birth date, and age after sign-in.
@@ -27,6 +84,22 @@ The app is read-only against FHIR. It does not write to the medical record.
 | `.gitattributes` | Repository line-ending settings. |
 | `README.md` | Setup, use, data-handling, and limitations. |
 
+## Run the deployed app
+
+1. Open the [patient sign-in page](https://gingeranela.github.io/onco-symptom-app/launch.html).
+2. `launch.html` builds the sandbox `iss` and sends the browser to the SMART sandbox authorization server.
+3. On the sandbox sign-in page, choose a test patient and approve the read-only scopes. No client secret or API key is required for this public client.
+4. The browser returns to `index.html`. The app exchanges the authorization code for a token, reads the patient context, and shows the record and symptom tracker.
+5. To test a health link, create one in the app, commit the downloaded `ips.txt` at the repository root, and open the link in a SMART Health Link viewer. See [SMART Health Link](#smart-health-link).
+
+Use sandbox data only. Do not enter real patient information.
+
+| Page | Live URL |
+| --- | --- |
+| App, after sign-in | https://gingeranela.github.io/onco-symptom-app/ |
+| Health check | https://gingeranela.github.io/onco-symptom-app/health.html |
+| Patient sign-in | https://gingeranela.github.io/onco-symptom-app/launch.html |
+
 ## Publish the app
 
 1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
@@ -34,13 +107,7 @@ The app is read-only against FHIR. It does not write to the medical record.
 3. Open `launch.html` and sign in as a patient. The app returns to `index.html` and shows the record and symptom tracker.
 4. To make a health link work for someone else, download `ips.txt` from **Create health link**, commit it at the repository root, and push. See [SMART Health Link](#smart-health-link).
 
-| Page | Default GitHub Pages URL |
-| --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
-
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with file paths directly under that root. See [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+For a fork, replace the owner and repository in the URLs. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with file paths directly under that root. See [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 ## Patient sign-in
 
