@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My health record | SMART Patient App</title>
+  <title>My summary | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     :root { --text: #1b1b1b; --muted: #4a4a4a; --line: #c9ced6; --bg: #ffffff; --panel: #f5f7fa; --link: #0b5cab; --err-bg: #fdecec; --err: #8a1f1f; }
@@ -12,9 +12,15 @@
     main { max-width: 42rem; margin: 0 auto; }
     h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; }
     h2 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+    h3 { font-size: 1.1rem; margin: 1rem 0 0.25rem; }
     section { margin-top: 1.5rem; }
+    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
     a { color: var(--link); text-decoration: underline; }
-    a:focus, button:focus, summary:focus { outline: 3px solid #1a73e8; outline-offset: 2px; }
+    a:focus, button:focus, summary:focus, textarea:focus { outline: 3px solid #1a73e8; outline-offset: 2px; }
+    button { font: inherit; min-height: 2.75rem; padding: 0.5rem 1rem; border: 2px solid var(--link); border-radius: 6px; background: var(--link); color: #ffffff; cursor: pointer; }
+    button:disabled { background: #e3e6ea; border-color: var(--muted); color: var(--muted); cursor: not-allowed; }
+    label { display: block; font-weight: 600; margin-top: 0.75rem; }
+    textarea { font: inherit; width: 100%; min-height: 6rem; border: 1px solid var(--muted); border-radius: 6px; padding: 0.5rem; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
     dl.identity { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; }
     dl.identity dt { font-weight: 600; }
@@ -28,15 +34,13 @@
     .date { color: var(--muted); font-size: 0.95rem; }
     .notice { border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: 6px; padding: 0.75rem 1rem; margin: 0; }
     .notice.error { background: var(--err-bg); border-color: var(--err); color: var(--err); }
-    .notice.error strong { color: var(--err); }
     figure.trend { margin: 0 0 1.5rem; }
     figure.trend figcaption { font-weight: 600; margin-bottom: 0.35rem; }
     figure.trend svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     figure.trend details { margin-top: 0.25rem; }
     figure.trend summary { cursor: pointer; color: var(--link); padding: 0.4rem 0; }
-    .qr-box { display: inline-block; background: #ffffff; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; }
-    .qr-box svg { display: block; width: 12rem; height: 12rem; }
-    #qr-url { overflow-wrap: anywhere; }
+    .qr-box { display: inline-block; background: #ffffff; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; margin-top: 0.75rem; }
+    .qr-box svg { display: block; width: 14rem; height: 14rem; max-width: 100%; }
     @media (max-width: 30rem) {
       body { padding: 0.75rem; }
       th, td { padding: 0.5rem 0.25rem; }
@@ -48,23 +52,16 @@
 <body>
   <main>
     <section id="signed-out">
-      <h1>My health record</h1>
-      <p>Sign in as the patient to see your height, blood pressure and cholesterol results.</p>
+      <h1>My summary</h1>
+      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
-
-      <section id="qr-section" aria-labelledby="qr-heading" hidden>
-        <h2 id="qr-heading">Open on your phone</h2>
-        <p>Scan this code with your phone camera to open the sign-in page. It holds only the web address below, not any health information.</p>
-        <div id="qr-code" class="qr-box"></div>
-        <p class="date">Address: <span id="qr-url"></span></p>
-      </section>
     </section>
 
     <div id="record" hidden>
-      <h1>My health record</h1>
+      <h1>My summary</h1>
 
       <p id="loading" role="status" class="notice">Loading your record…</p>
       <p id="error" role="alert" class="notice error" hidden></p>
@@ -101,6 +98,31 @@
         <div id="trends"></div>
       </section>
 
+      <section id="summary-section" aria-labelledby="summary-heading" hidden>
+        <h2 id="summary-heading">International Patient Summary</h2>
+        <h3>Problems</h3>
+        <ul id="problems"></ul>
+        <h3>Allergies</h3>
+        <ul id="allergies"></ul>
+        <h3>Medications</h3>
+        <ul id="medications"></ul>
+        <h3>Immunizations</h3>
+        <ul id="immunizations"></ul>
+      </section>
+
+      <section id="share-section" aria-labelledby="share-heading" hidden>
+        <h2 id="share-heading">SMART Health Link</h2>
+        <p>Creates an encrypted copy of this summary and a SMART Health Link that points to it. Sandbox data only.</p>
+        <p><button id="share" type="button" disabled>Create health link</button></p>
+        <p id="share-status" role="status" class="date"></p>
+        <div id="share-result" hidden>
+          <label for="share-link">Health link</label>
+          <textarea id="share-link" readonly></textarea>
+          <div id="qr-code" class="qr-box"></div>
+          <p>Scan this code, or copy the link. The link opens only after you commit the downloaded <code>ips.txt</code> next to <code>index.html</code> in the repository and push it. Each time you create a link, a new <code>ips.txt</code> is made, so commit the newest one.</p>
+        </div>
+      </section>
+
       <p><a href="./" id="sign-out">Sign out</a></p>
     </div>
   </main>
@@ -123,6 +145,7 @@
     };
     var NOT_RECORDED = "Not recorded";
     var SVG_NS = "http://www.w3.org/2000/svg";
+    var summary = { patient: null, problems: null, allergies: null, medications: null, immunizations: null, results: null };
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
@@ -133,8 +156,9 @@
       .then(function (client) {
         showRecordShell();
         return client.patient.read().then(function (patient) {
+          summary.patient = patient;
           showIdentity(patient);
-          return loadResults(client);
+          return Promise.all([loadResults(client), loadSections(client)]).then(enableShare);
         }, function (error) {
           showPageError("We could not load your patient information. " + plainError(error));
         });
@@ -150,6 +174,14 @@
       event.preventDefault();
       sessionStorage.clear();
       location.href = "./";
+    });
+
+    document.getElementById("share").addEventListener("click", function () {
+      var button = document.getElementById("share");
+      button.disabled = true;
+      createHealthLink(summary).catch(function (error) {
+        document.getElementById("share-status").textContent = "We could not create the health link. " + plainError(error);
+      }).then(function () { button.disabled = false; });
     });
 
     // Hides the signed-out links and shows the record area with "Loading".
@@ -175,11 +207,13 @@
     }
 
     // Reads Patient.name, gender, birthDate (already loaded by patient.read()).
-    // Student sees: name, gender, birth date and age, before any results.
+    // Student sees: name, gender, birth date and age, before any results, and the other sections appear below.
     function showIdentity(patient) {
       document.getElementById("loading").hidden = true;
       document.getElementById("identity-section").hidden = false;
       document.getElementById("results-section").hidden = false;
+      document.getElementById("summary-section").hidden = false;
+      document.getElementById("share-section").hidden = false;
       document.getElementById("id-name").textContent = formatName(patient);
       document.getElementById("id-gender").textContent = patient.gender || NOT_RECORDED;
       document.getElementById("id-birth").textContent = patient.birthDate || NOT_RECORDED;
@@ -232,10 +266,73 @@
       errorNode.hidden = true;
       return client.request(url, { flat: true }).then(function (resources) {
         var observations = (resources || []).filter(function (r) { return r && r.resourceType === "Observation"; });
+        summary.results = observations;
         showResults(observations);
       }, function (error) {
         showResultsError("We could not load your results right now. Your information above is still correct. " + plainError(error));
       });
+    }
+
+    // REQUEST: one search each for Condition, AllergyIntolerance, MedicationRequest and Immunization
+    // for the signed-in patient (client.patient.id). These fill the International Patient Summary.
+    // READS: Condition.code, AllergyIntolerance.code, MedicationRequest.medication, Immunization.vaccineCode.
+    // Student sees: four short lists (Problems, Allergies, Medications, Immunizations),
+    // "None recorded" for an empty list, or "Could not load this section" if a search fails.
+    function loadSections(client) {
+      var id = client.patient && client.patient.id;
+      return Promise.all([
+        searchType(client, "Condition", id),
+        searchType(client, "AllergyIntolerance", id),
+        searchType(client, "MedicationRequest", id),
+        searchType(client, "Immunization", id)
+      ]).then(function (rows) {
+        summary.problems = rows[0];
+        summary.allergies = rows[1];
+        summary.medications = rows[2];
+        summary.immunizations = rows[3];
+        fillList("problems", rows[0], function (item) { return codeText(item.code); });
+        fillList("allergies", rows[1], function (item) { return codeText(item.code); });
+        fillList("medications", rows[2], medicationName);
+        fillList("immunizations", rows[3], function (item) { return codeText(item.vaccineCode); });
+      });
+    }
+
+    // Searches one resource type for this patient. Returns a list, or null if the search failed.
+    function searchType(client, type, patientId) {
+      if (!patientId) return Promise.resolve(null);
+      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=50", { flat: true })
+        .then(function (resources) { return (resources || []).filter(function (r) { return r && r.resourceType === type; }); })
+        .catch(function () { return null; });
+    }
+
+    // Writes one list of plain-text lines into the page.
+    // Student sees: one bullet per item, "None recorded", or "Could not load this section".
+    function fillList(id, items, label) {
+      var list = document.getElementById(id);
+      list.textContent = "";
+      if (items === null) {
+        var failed = document.createElement("li");
+        failed.textContent = "Could not load this section";
+        list.appendChild(failed);
+        return;
+      }
+      if (!items.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "None recorded";
+        list.appendChild(empty);
+        return;
+      }
+      items.forEach(function (item) {
+        var li = document.createElement("li");
+        li.textContent = label(item) || "Unnamed";
+        list.appendChild(li);
+      });
+    }
+
+    // Turns on the "Create health link" button once the page has finished loading the record.
+    // Student sees: the button changes from greyed out to ready.
+    function enableShare() {
+      if (summary.patient) document.getElementById("share").disabled = false;
     }
 
     // Shows a plain-language error inside the results section only.
@@ -430,9 +527,9 @@
       figure.appendChild(svg);
 
       var details = document.createElement("details");
-      var summary = document.createElement("summary");
-      summary.textContent = "Show values";
-      details.appendChild(summary);
+      var summaryEl = document.createElement("summary");
+      summaryEl.textContent = "Show values";
+      details.appendChild(summaryEl);
       var table = document.createElement("table");
       var head = document.createElement("thead");
       head.innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Value</th></tr>";
@@ -535,25 +632,157 @@
       });
     }
 
-    // Shows a QR code for this app's sign-in page (launch.html) on the signed-out view.
-    // REQUESTS nothing and reads no patient field. The code holds only the web address of launch.html,
-    // so it never contains health information.
-    // Student sees: an "Open on your phone" box with a scannable code and the address as text,
-    // or nothing if the code cannot be made.
-    function showSignInQr() {
-      var address = new URL("launch.html", location.href);
-      address.search = "";
-      address.hash = "";
-      var text = address.href;
-      var qr = makeQr(text);
-      if (!qr) return;
-      document.getElementById("qr-url").textContent = text;
-      document.getElementById("qr-code").appendChild(drawQr(qr, "QR code that opens the sign-in page at " + text));
-      document.getElementById("qr-section").hidden = false;
+    // Reads a CodeableConcept's text, then its first coding display or code.
+    // Student sees: a readable name such as "Hypertension", or nothing if the field is empty.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // Reads MedicationRequest.medicationCodeableConcept or medicationReference.display.
+    // Student sees: the medicine name, or "Medication".
+    function medicationName(resource) {
+      return codeText(resource.medicationCodeableConcept)
+        || (resource.medicationReference && resource.medicationReference.display)
+        || "Medication";
+    }
+
+    // Builds the SMART Health Link when the student presses "Create health link".
+    // REQUESTS nothing from any server. It encrypts the summary already loaded in this page,
+    // downloads it as ips.txt, and builds a link whose file address is ips.txt on this same site.
+    // READS: the Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization and Observation data
+    // already loaded above.
+    // Student sees: a downloaded ips.txt file, a link in a text box, and a QR code of that link.
+    async function createHealthLink(data) {
+      var status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var token = await encryptJwe(JSON.stringify(ipsBundle(data)), keyBytes);
+      downloadText("ips.txt", token);
+
+      var fileAddress = new URL("ips.txt", location.href);
+      fileAddress.search = "";
+      fileAddress.hash = "";
+      var payload = { url: fileAddress.href, flag: "U", key: base64url(keyBytes), label: "Patient summary" };
+      var viewer = "https://viewer.tcpdev.org/shlink.html#shlink:/" + base64url(JSON.stringify(payload));
+
+      document.getElementById("share-result").hidden = false;
+      document.getElementById("share-link").value = viewer;
+      var holder = document.getElementById("qr-code");
+      holder.textContent = "";
+      var qr = makeQr(viewer);
+      if (qr) {
+        holder.hidden = false;
+        holder.appendChild(drawQr(qr, "QR code for the SMART Health Link"));
+        status.textContent = "Done. ips.txt was downloaded. Scan the code, or copy the link.";
+      } else {
+        holder.hidden = true;
+        status.textContent = "Done. ips.txt was downloaded. The link is too long for a QR code, so copy the link instead.";
+      }
+    }
+
+    // Encrypts text into a compact JWE (alg dir, enc A256GCM) using the browser's built-in crypto.
+    // Student sees: nothing directly; the result is the text saved in ips.txt.
+    async function encryptJwe(text, keyBytes) {
+      var header = base64url(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" }));
+      var key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var sealed = new Uint8Array(await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(header), tagLength: 128 },
+        key,
+        new TextEncoder().encode(text)
+      ));
+      var cipher = sealed.slice(0, sealed.length - 16);
+      var tag = sealed.slice(sealed.length - 16);
+      return header + ".." + base64url(iv) + "." + base64url(cipher) + "." + base64url(tag);
+    }
+
+    // Saves a text file to the student's downloads folder.
+    // Student sees: the browser downloading a file with the given name.
+    function downloadText(name, text) {
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    }
+
+    // Packs the loaded patient data into an International Patient Summary document (a FHIR Bundle).
+    // READS: the data already loaded in this page. Requests nothing.
+    function ipsBundle(data) {
+      var patient = data.patient;
+      var entries = [entry(patient)];
+      var problems = (data.problems || []).map(entry);
+      var allergies = (data.allergies || []).map(entry);
+      var medications = (data.medications || []).map(entry);
+      var immunizations = (data.immunizations || []).map(entry);
+      var results = (data.results || []).map(entry);
+      entries = entries.concat(problems, allergies, medications, immunizations, results);
+
+      var composition = {
+        resourceType: "Composition",
+        status: "final",
+        type: loincCode("60591-5", "Patient summary Document"),
+        subject: { reference: "urn:uuid:" + patient.id },
+        date: new Date().toISOString(),
+        title: "International Patient Summary",
+        author: [{ display: "SMART Patient App" }],
+        section: [
+          ipsSection("Problems", "11450-4", problems),
+          ipsSection("Allergies and intolerances", "48765-2", allergies),
+          ipsSection("Medications", "10160-0", medications),
+          ipsSection("Immunizations", "11369-6", immunizations),
+          ipsSection("Results", "30954-2", results)
+        ]
+      };
+      entries.unshift(entry(composition));
+
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: entries
+      };
+    }
+
+    // Wraps one resource as a Bundle entry with a urn:uuid address.
+    function entry(resource) {
+      if (!resource.id) resource.id = crypto.randomUUID();
+      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+    }
+
+    // Builds one Composition section; if it has no entries it says so with emptyReason.
+    function ipsSection(title, code, entries) {
+      var out = { title: title, code: loincCode(code, title) };
+      if (entries.length) {
+        out.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else {
+        out.emptyReason = { text: "No information available" };
+      }
+      return out;
+    }
+
+    // Makes a CodeableConcept with one LOINC coding.
+    function loincCode(code, display) {
+      return { coding: [{ system: LOINC, code: code, display: display }] };
+    }
+
+    // Turns text or bytes into URL-safe base64 without padding.
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      for (var i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
 
     // Draws the QR grid as a crisp black-and-white SVG image with the required blank border.
-    // Student sees: the square QR code; screen readers hear the label and the address.
+    // Student sees: the square QR code; screen readers hear the label.
     function drawQr(qr, label) {
       var quiet = 4, total = qr.size + quiet * 2;
       var svg = svgEl("svg", { viewBox: "0 0 " + total + " " + total, role: "img", "shape-rendering": "crispEdges" });
@@ -567,8 +796,8 @@
       return svg;
     }
 
-    var QR_ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
-    var QR_NUM_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+    var QR_ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24];
+    var QR_NUM_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9];
 
     // Makes a QR code (error correction level M) for a piece of text, in plain JavaScript.
     // It requests nothing and reads no patient field. It only turns the text into a grid of dark and light squares.
@@ -576,7 +805,7 @@
     function makeQr(text) {
       var bytes = Array.prototype.slice.call(new TextEncoder().encode(text));
       var version = 0, dataCapacity = 0;
-      for (var v = 1; v <= 10; v++) {
+      for (var v = 1; v <= 14; v++) {
         var cap = qrDataCodewords(v) * 8;
         var needed = 4 + (v < 10 ? 8 : 16) + bytes.length * 8;
         if (needed <= cap) { version = v; dataCapacity = cap; break; }
@@ -807,8 +1036,6 @@
       score += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
       return score;
     }
-
-    showSignInQr();
   </script>
 </body>
 </html>
