@@ -14,7 +14,7 @@
     h2 { font-size: 1.3rem; margin: 0 0 0.5rem; }
     section { margin-top: 1.5rem; }
     a { color: var(--link); text-decoration: underline; }
-    a:focus, button:focus { outline: 3px solid #1a73e8; outline-offset: 2px; }
+    a:focus, button:focus, summary:focus { outline: 3px solid #1a73e8; outline-offset: 2px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
     dl.identity { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; }
     dl.identity dt { font-weight: 600; }
@@ -29,6 +29,11 @@
     .notice { border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: 6px; padding: 0.75rem 1rem; margin: 0; }
     .notice.error { background: var(--err-bg); border-color: var(--err); color: var(--err); }
     .notice.error strong { color: var(--err); }
+    figure.trend { margin: 0 0 1.5rem; }
+    figure.trend figcaption { font-weight: 600; margin-bottom: 0.35rem; }
+    figure.trend svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    figure.trend details { margin-top: 0.25rem; }
+    figure.trend summary { cursor: pointer; color: var(--link); padding: 0.4rem 0; }
     @media (max-width: 30rem) {
       body { padding: 0.75rem; }
       th, td { padding: 0.5rem 0.25rem; }
@@ -80,6 +85,12 @@
         </table>
       </section>
 
+      <section id="trends-section" aria-labelledby="trends-heading" hidden>
+        <h2 id="trends-heading">Blood count trends</h2>
+        <p class="date">Up to your last 10 results for each blood count, oldest on the left and newest on the right. Ask your care team what your numbers mean for you.</p>
+        <div id="trends"></div>
+      </section>
+
       <p><a href="./" id="sign-out">Sign out</a></p>
     </div>
   </main>
@@ -101,6 +112,7 @@
       platelets: "777-3"
     };
     var NOT_RECORDED = "Not recorded";
+    var SVG_NS = "http://www.w3.org/2000/svg";
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
@@ -222,6 +234,7 @@
       document.getElementById("results-loading").hidden = true;
       document.getElementById("results-table").hidden = true;
       document.getElementById("results-empty").hidden = true;
+      document.getElementById("trends-section").hidden = true;
       var node = document.getElementById("results-error");
       node.hidden = false;
       node.textContent = "Error: " + message;
@@ -230,12 +243,14 @@
     // Builds the table in groups (Body measures, Blood counts, Blood pressure and cholesterol).
     // REQUESTS nothing new: it reads the Observations already returned by loadResults.
     // READS: valueQuantity (value, unit), component, effectiveDateTime or issued.
-    // Student sees: three labelled groups of rows, or the empty-state message if nothing matched.
+    // Student sees: three labelled groups of rows, then the blood count trends,
+    // or the empty-state message if nothing matched.
     function showResults(observations) {
       document.getElementById("results-loading").hidden = true;
       if (!observations.length) {
         document.getElementById("results-empty").hidden = false;
         document.getElementById("results-table").hidden = true;
+        document.getElementById("trends-section").hidden = true;
         return;
       }
       var groups = [
@@ -263,6 +278,7 @@
         group.rows.forEach(function (row) { body.appendChild(buildRow(row.label, row.result)); });
       });
       document.getElementById("results-table").hidden = false;
+      showTrends(observations);
     }
 
     // Adds a full-width heading row for a group of results.
@@ -294,6 +310,138 @@
       tr.appendChild(value);
       tr.appendChild(date);
       return tr;
+    }
+
+    // Fills the "Blood count trends" section with one chart per blood count.
+    // REQUESTS nothing new: it reuses the Observations already returned by loadResults.
+    // READS: valueQuantity (value, unit) and effectiveDateTime or issued for every matching result.
+    // Student sees: four small line charts (white blood cells, neutrophils, hemoglobin, platelets),
+    // each with a "Show values" list, or a plain note when there are fewer than two dated results.
+    function showTrends(observations) {
+      var host = document.getElementById("trends");
+      host.textContent = "";
+      var counts = [
+        { label: "White blood cells", code: CODES.wbc },
+        { label: "Neutrophils (absolute count)", code: CODES.neutrophils },
+        { label: "Hemoglobin", code: CODES.hemoglobin },
+        { label: "Platelets", code: CODES.platelets }
+      ];
+      var anyData = false;
+      counts.forEach(function (item) {
+        var points = trendPoints(observations, item.code);
+        if (points.length) anyData = true;
+        host.appendChild(buildTrendCard(item.label, points));
+      });
+      document.getElementById("trends-section").hidden = !anyData;
+    }
+
+    // Collects up to the last 10 results for one LOINC code that have a number and a date.
+    // READS: valueQuantity.value, valueQuantity.unit, effectiveDateTime (or issued).
+    // Student sees: nothing directly; these points feed the chart and the values list.
+    function trendPoints(observations, code) {
+      return observations
+        .filter(function (o) { return hasCode(o.code, code) && validQuantity(o.valueQuantity) && Date.parse(rawDate(o)); })
+        .map(function (o) {
+          return {
+            time: Date.parse(rawDate(o)),
+            date: resultDate(o),
+            value: Number(o.valueQuantity.value),
+            unit: o.valueQuantity.unit || o.valueQuantity.code || ""
+          };
+        })
+        .sort(function (a, b) { return a.time - b.time; })
+        .slice(-10);
+    }
+
+    // Formats one point as number and unit together, e.g. "6.2 10*3/uL".
+    function pointText(point) {
+      return point.value + (point.unit ? " " + point.unit : "");
+    }
+
+    // Creates one SVG element with the given attributes.
+    function svgEl(name, attrs) {
+      var node = document.createElementNS(SVG_NS, name);
+      Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+      return node;
+    }
+
+    // Builds one chart card: a title, a line chart drawn with plain SVG, and a values list.
+    // Student sees: the oldest and newest value and date printed on the chart, a line joining
+    // the results, and a "Show values" list with every date and value as text.
+    function buildTrendCard(label, points) {
+      var figure = document.createElement("figure");
+      figure.className = "trend";
+      var caption = document.createElement("figcaption");
+      caption.textContent = label;
+      figure.appendChild(caption);
+
+      if (points.length < 2) {
+        var note = document.createElement("p");
+        note.className = "date";
+        note.textContent = points.length
+          ? "Only one result so far (" + pointText(points[0]) + " on " + points[0].date + "), so there is no trend yet."
+          : "No dated results to chart.";
+        figure.appendChild(note);
+        return figure;
+      }
+
+      var W = 320, H = 150, L = 12, R = 12, T = 28, B = 30;
+      var first = points[0], last = points[points.length - 1];
+      var span = (last.time - first.time) || 1;
+      var vmin = Math.min.apply(null, points.map(function (p) { return p.value; }));
+      var vmax = Math.max.apply(null, points.map(function (p) { return p.value; }));
+      if (vmin === vmax) { vmin -= 1; vmax += 1; }
+      else { var pad = (vmax - vmin) * 0.1; vmin -= pad; vmax += pad; }
+      function xOf(p) { return L + ((p.time - first.time) / span) * (W - L - R); }
+      function yOf(p) { return T + ((vmax - p.value) / (vmax - vmin)) * (H - T - B); }
+
+      var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
+      svg.setAttribute("aria-label", label + ": " + points.length + " results from " + first.date + " to " + last.date
+        + ", from " + pointText(first) + " to " + pointText(last) + ".");
+      svg.appendChild(svgEl("line", { x1: L, y1: H - B, x2: W - R, y2: H - B, stroke: "#4a4a4a", "stroke-width": 1 }));
+      svg.appendChild(svgEl("polyline", {
+        points: points.map(function (p) { return xOf(p).toFixed(1) + "," + yOf(p).toFixed(1); }).join(" "),
+        fill: "none", stroke: "#0b5cab", "stroke-width": 2
+      }));
+      points.forEach(function (p, i) {
+        var isLast = i === points.length - 1;
+        svg.appendChild(svgEl("circle", { cx: xOf(p).toFixed(1), cy: yOf(p).toFixed(1), r: isLast ? 5 : 3.5, fill: "#0b5cab", stroke: "#ffffff", "stroke-width": 1 }));
+      });
+
+      function addText(text, x, y, anchor, weight) {
+        var t = svgEl("text", { x: x, y: y, "text-anchor": anchor, "font-size": 12, "font-weight": weight || "400", fill: "#1b1b1b" });
+        t.textContent = text;
+        svg.appendChild(t);
+      }
+      addText(pointText(first), L, Math.max(13, yOf(first) - 9), "start");
+      addText(pointText(last), W - R, Math.max(13, yOf(last) - 9), "end", "700");
+      addText(first.date, L, H - 10, "start");
+      addText(last.date, W - R, H - 10, "end");
+      figure.appendChild(svg);
+
+      var details = document.createElement("details");
+      var summary = document.createElement("summary");
+      summary.textContent = "Show values";
+      details.appendChild(summary);
+      var table = document.createElement("table");
+      var head = document.createElement("thead");
+      head.innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Value</th></tr>";
+      table.appendChild(head);
+      var tbody = document.createElement("tbody");
+      points.slice().reverse().forEach(function (p) {
+        var tr = document.createElement("tr");
+        var d = document.createElement("td");
+        d.textContent = p.date;
+        var v = document.createElement("td");
+        v.textContent = pointText(p);
+        tr.appendChild(d);
+        tr.appendChild(v);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      details.appendChild(table);
+      figure.appendChild(details);
+      return figure;
     }
 
     // Finds the newest Observation whose code is the given LOINC code and reads valueQuantity.
