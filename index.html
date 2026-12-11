@@ -3,79 +3,322 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>My oncology summary | Oncology Symptom Tracker</title>
+  <meta name="description" content="A patient-facing SMART on FHIR app that summarizes an oncology record, tracks PRO-CTCAE symptoms, and creates a scannable SMART Health Link.">
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
-    :root { --text: #1b1b1b; --muted: #4a4a4a; --line: #c9ced6; --bg: #ffffff; --panel: #f5f7fa; --link: #0b5cab; --err-bg: #fdecec; --err: #8a1f1f; }
+    :root {
+      --text: #2c2820;
+      --muted: #6d6558;
+      --line: #e6dcc8;
+      --line-strong: #d3c6ac;
+      --bg: #faf4e8;
+      --panel: #fffdf7;
+      --surface: #f2ead9;
+      --link: #2b6a4d;
+      --link-dark: #1e4f39;
+      --accent: #d99b2b;
+      --accent-soft: #fbefd2;
+      --sage-soft: #e9f0e5;
+      --sage-line: #d8e3ce;
+      --err-bg: #fbece8;
+      --err: #943a33;
+      --sev-0: #8b8173;
+      --sev-1: #5d8a4e;
+      --sev-2: #c08a1e;
+      --sev-3: #c26433;
+      --sev-4: #a33636;
+      --radius: 16px;
+      --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    }
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 1.125rem; line-height: 1.5; color: var(--text); background: var(--bg); margin: 0; padding: 1rem; }
-    main { max-width: 42rem; margin: 0 auto; }
-    h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; }
-    h2 { font-size: 1.3rem; margin: 0 0 0.5rem; }
-    h3 { font-size: 1.1rem; margin: 1rem 0 0.25rem; }
-    section { margin-top: 1.5rem; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: 'Switzer', ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 340px at 12% -100px, rgba(217, 155, 43, 0.14), transparent 65%),
+        radial-gradient(760px 320px at 92% -40px, rgba(43, 106, 77, 0.10), transparent 62%);
+      background-repeat: no-repeat;
+      margin: 0;
+      padding: 1.5rem 1rem 3.5rem;
+    }
+    main { max-width: 46rem; margin: 0 auto; }
+    h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+    h1 { font-size: 2.1rem; line-height: 1.14; margin: 0 0 0.5rem; }
+    h2 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 0.4rem; }
+    h3 { font-size: 1.12rem; margin: 1.2rem 0 0.3rem; }
+    .eyebrow { font-family: 'Switzer', ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; font-weight: 600; color: var(--link); margin: 0 0 0.4rem; }
+    .subtitle { color: var(--muted); margin: 0 0 0.75rem; max-width: 38rem; }
+    section { margin-top: 2.25rem; scroll-margin-top: 1.5rem; }
+    p { margin: 0.5rem 0; }
     ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    a { color: var(--link); text-decoration: underline; }
-    a:focus, button:focus, summary:focus, textarea:focus { outline: 3px solid #1a73e8; outline-offset: 2px; }
-    button { font: inherit; min-height: 2.75rem; padding: 0.5rem 1rem; border: 2px solid var(--link); border-radius: 6px; background: var(--link); color: #ffffff; cursor: pointer; }
-    button:disabled { background: #e3e6ea; border-color: var(--muted); color: var(--muted); cursor: not-allowed; }
+    a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--link-dark); }
+    a:focus-visible, button:focus-visible, summary:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #2f7d6b;
+      outline-offset: 2px;
+    }
+    button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: 0.6rem 1.3rem; border: 1px solid var(--link); border-radius: 999px; background: var(--link); color: #ffffff; cursor: pointer; }
+    button:hover { background: var(--link-dark); border-color: var(--link-dark); }
+    button:disabled { background: #ece4d5; border-color: var(--line-strong); color: var(--muted); cursor: not-allowed; }
+    button.button-secondary { background: var(--panel); border-color: var(--line-strong); color: var(--link); }
+    button.button-secondary:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--link-dark); }
+    .link-button { background: none; border: 0; color: var(--link); text-decoration: underline; padding: 0.4rem 0.25rem; min-height: 2.75rem; font-weight: 500; }
+    .link-button:hover { background: none; color: var(--link-dark); }
+    .button-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.3rem; border-radius: 999px; background: var(--link); color: #ffffff; font-weight: 600; text-decoration: none; }
+    .button-link:hover { background: var(--link-dark); color: #ffffff; }
     label { display: block; font-weight: 600; margin-top: 0.75rem; }
-    textarea { font: inherit; width: 100%; min-height: 6rem; border: 1px solid var(--muted); border-radius: 6px; padding: 0.5rem; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
-    dl.identity { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; }
-    dl.identity dt { font-weight: 600; }
-    dl.identity dd { margin: 0; overflow-wrap: anywhere; }
+    input[type="date"], input[type="time"], select, textarea { font: inherit; width: 100%; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 12px; padding: 0.45rem 0.65rem; background: #fffefb; color: var(--text); }
+    textarea { min-height: 6rem; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.04), 0 12px 28px rgba(74, 58, 28, 0.05); }
+    .intro-card { margin-top: 1.1rem; }
+    .hero { background: linear-gradient(140deg, #fffaf0 0%, #f4f7ec 55%, #f7efdc 100%); border: 1px solid var(--line); border-radius: 26px; padding: 2.1rem 1.9rem; box-shadow: 0 2px 4px rgba(74, 58, 28, 0.04), 0 18px 40px rgba(74, 58, 28, 0.07); }
+    .hero h1 { max-width: 24ch; text-wrap: balance; }
+    .hero p { max-width: 42rem; }
+    .hero-points { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; margin: 1.2rem 0 0; padding: 0; }
+    .hero-points li { background: rgba(255, 255, 255, 0.62); border: 1px solid var(--sage-line); border-radius: 12px; padding: 0.55rem 0.7rem; font-size: 0.86rem; line-height: 1.35; }
+    .hero-points li::before { content: ""; display: inline-block; width: 0.42rem; height: 0.42rem; border-radius: 50%; background: var(--accent); margin-right: 0.4rem; vertical-align: 0.05em; }
+    .page-nav { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 1rem 0 0.25rem; }
+    .page-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 0.95rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--link); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+    .page-nav a:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--link-dark); }
+    .identity-card { background: linear-gradient(140deg, #fffdf7 0%, #f5f8ef 100%); border-color: var(--sage-line); }
+    .patient-name { font-family: var(--font-display); font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin: 0 0 1rem; }
+    dl.identity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem 1rem; margin: 0; }
+    dl.identity dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+    dl.identity dd { margin: 0.15rem 0 0; font-weight: 500; overflow-wrap: anywhere; }
     table { width: 100%; border-collapse: collapse; }
     caption { text-align: left; color: var(--muted); padding-bottom: 0.5rem; }
-    th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.5rem; border-top: 1px solid var(--line); }
-    thead th { border-top: 0; border-bottom: 2px solid var(--text); font-size: 0.95rem; }
+    th, td { text-align: left; vertical-align: top; padding: 0.65rem 0.7rem; border-top: 1px solid var(--line); }
+    thead th { border-top: 0; border-bottom: 2px solid var(--line-strong); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+    tbody tr:hover { background: #fdf8ec; }
     tbody th { font-weight: 600; }
-    tbody th.group { background: var(--panel); border-top: 2px solid var(--text); font-size: 1rem; }
-    .date { color: var(--muted); font-size: 0.95rem; }
-    .notice { border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: 6px; padding: 0.75rem 1rem; margin: 0; }
-    .notice.error { background: var(--err-bg); border-color: var(--err); color: var(--err); }
+    tbody th.group { background: var(--surface); border-top: 2px solid var(--line-strong); font-size: 1rem; }
+    .date { color: var(--muted); font-size: 0.9rem; }
+    .notice { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 0.8rem 1rem; margin: 0.75rem 0; color: var(--muted); }
+    .notice.error { background: var(--err-bg); border-color: #e0b4b0; color: var(--err); }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem; margin: 0.85rem 0; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0.8rem 0.85rem; display: flex; flex-direction: column; gap: 0.12rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.03); }
+    .stat:nth-child(odd) { background: #f4f8ef; border-color: var(--sage-line); }
+    .stat:nth-child(even) { background: #fdf6e4; border-color: #efe0bd; }
+    .stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+    .stat-value { font-family: var(--font-display); font-size: 1.65rem; font-weight: 600; line-height: 1.2; }
+    .stat-value--text { font-family: 'Switzer', ui-sans-serif, system-ui, sans-serif; font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+    .stat-note { font-size: 0.78rem; color: var(--muted); }
+    .today-line { margin: 0.25rem 0 1rem; color: var(--muted); font-size: 0.95rem; }
+    .today-line strong { color: var(--text); }
+    .tracker-form { margin-top: 0.75rem; background: linear-gradient(180deg, #fffdf8 0%, #fdf8ed 100%); }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .slider-field { margin-top: 1rem; }
+    .slider-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .slider-head label { margin: 0; }
+    .severity-readout { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--accent-soft); color: #6b4a12; }
+    .sev-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--sev-2); flex: none; }
+    input[type="range"] { width: 100%; margin: 0.6rem 0 0.2rem; min-height: 2.75rem; accent-color: var(--link); }
+    .ticks { display: flex; justify-content: space-between; gap: 0.25rem; font-size: 0.72rem; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
+    .chip { min-height: 2.75rem; padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font-size: 0.95rem; font-weight: 500; }
+    .chip:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .chip[aria-pressed="true"] { background: var(--link); border-color: var(--link); color: #ffffff; }
+    .chip[aria-pressed="true"]:hover { background: var(--link-dark); border-color: var(--link-dark); }
+    figure.symptom-chart { margin: 1.35rem 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.15rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.04), 0 12px 28px rgba(74, 58, 28, 0.04); }
+    figure.symptom-chart figcaption { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; margin-bottom: 0.55rem; }
+    figure.symptom-chart svg { display: block; width: 100%; height: auto; }
+    figure.symptom-chart details { margin-top: 0.35rem; }
+    figure.symptom-chart summary { cursor: pointer; color: var(--link); min-height: 2.75rem; display: flex; align-items: center; }
+    #symptom-chart-values { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--muted); }
+    .table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .table-scroll table { min-width: 34rem; }
+    .sev-badge { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 600; white-space: nowrap; }
+    .cat-note { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+    .fine { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     figure.trend { margin: 0 0 1.5rem; }
     figure.trend figcaption { font-weight: 600; margin-bottom: 0.35rem; }
-    figure.trend svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    figure.trend svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
     figure.trend details { margin-top: 0.25rem; }
     figure.trend summary { cursor: pointer; color: var(--link); padding: 0.4rem 0; }
-    .qr-box { display: inline-block; background: #ffffff; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; margin-top: 0.75rem; }
+    .qr-box { display: inline-block; background: #ffffff; padding: 0.5rem; border: 1px solid var(--line); border-radius: 16px; margin-top: 0.75rem; }
     .qr-box svg { display: block; width: 14rem; height: 14rem; max-width: 100%; }
+    @media (max-width: 36rem) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero { padding: 1.7rem 1.4rem; border-radius: 22px; }
+      .hero-points { grid-template-columns: 1fr; }
+      #symptom-table-wrap { border: 0; background: transparent; overflow: visible; }
+      #symptom-table { min-width: 0; }
+      #symptom-table thead { display: none; }
+      #symptom-table caption { display: block; width: 100%; }
+      #symptom-table, #symptom-table tbody, #symptom-table tr, #symptom-table td { display: block; width: 100%; }
+      #symptom-table tr { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem 0.85rem; margin-bottom: 0.55rem; }
+      #symptom-table tr:hover { background: var(--panel); }
+      #symptom-table td { border: 0; padding: 0.14rem 0; display: grid; grid-template-columns: 5.25rem 1fr; gap: 0.6rem; align-items: baseline; }
+      #symptom-table td::before { content: attr(data-label); color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+      #symptom-table td[data-label=""] { grid-template-columns: 1fr; padding-top: 0.35rem; }
+      #symptom-table td[data-label=""]::before { display: none; }
+      #symptom-table td[data-label=""] .link-button { justify-self: start; }
+      .cell-value { display: block; }
+    }
     @media (max-width: 30rem) {
-      body { padding: 0.75rem; }
-      th, td { padding: 0.5rem 0.25rem; }
-      dl.identity { grid-template-columns: 1fr; gap: 0; }
-      dl.identity dd { margin-bottom: 0.5rem; }
+      body { padding: 0.9rem 0.85rem 2.5rem; }
+      h1 { font-size: 1.9rem; }
+      .field-row { grid-template-columns: 1fr; }
+      th, td { padding: 0.5rem 0.55rem; }
+      dl.identity { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 0.75rem; }
+      .patient-name { font-size: 1.5rem; }
+      figure.symptom-chart { padding: 0.8rem; }
     }
   </style>
 </head>
 <body>
   <main>
-    <section id="signed-out">
-      <h1>My summary</h1>
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
+    <section id="signed-out" class="hero">
+      <p class="eyebrow">Oncology symptom tracker</p>
+      <h1>A calmer way to track how you feel</h1>
+      <p>Record symptoms between visits, see your results in one place, and share a clear summary with your care team.</p>
+      <p class="intro-card"><a class="button-link" href="./launch.html">Sign in to get started</a></p>
+      <ul class="hero-points">
+        <li>Log symptoms quickly</li>
+        <li>Results in one place</li>
+        <li>Share when you choose</li>
       </ul>
+      <p class="date">New here? <a href="./health.html">Check the app connection</a></p>
     </section>
 
     <div id="record" hidden>
-      <h1>My summary</h1>
+      <h1>My oncology summary</h1>
+      <p class="subtitle">Your record, how you have been feeling, and a summary you can share.</p>
+      <nav id="page-nav" class="page-nav" aria-label="On this page" hidden>
+        <a href="#symptoms-section">Symptoms</a>
+        <a href="#results-section">Results</a>
+        <a href="#trends-section">Blood counts</a>
+        <a href="#summary-section">Summary</a>
+        <a href="#share-section">Share</a>
+      </nav>
 
       <p id="loading" role="status" class="notice">Loading your record…</p>
       <p id="error" role="alert" class="notice error" hidden></p>
 
       <section id="identity-section" aria-labelledby="identity-heading" hidden>
-        <h2 id="identity-heading">Patient</h2>
-        <div class="card">
+        <h2 id="identity-heading" class="sr-only">Patient</h2>
+        <div class="card identity-card">
+          <p class="eyebrow">Welcome back</p>
+          <p class="patient-name" id="id-name"></p>
           <dl class="identity">
-            <dt>Name</dt><dd id="id-name"></dd>
-            <dt>Gender</dt><dd id="id-gender"></dd>
-            <dt>Birth date</dt><dd id="id-birth"></dd>
-            <dt>Age</dt><dd id="id-age"></dd>
+            <div><dt>Gender</dt><dd id="id-gender"></dd></div>
+            <div><dt>Birth date</dt><dd id="id-birth"></dd></div>
+            <div><dt>Age</dt><dd id="id-age"></dd></div>
           </dl>
         </div>
+      </section>
+
+      <section id="symptoms-section" aria-labelledby="symptoms-heading" hidden>
+        <h2 id="symptoms-heading">Symptom tracker</h2>
+        <p class="date">Record how you feel between visits. Entries update this summary right away and stay in this browser on this device.</p>
+
+        <div class="stat-grid" aria-label="Symptom summary for the last 7 days">
+          <div class="stat">
+            <span class="stat-label">Entries</span>
+            <span class="stat-value" id="stat-count">0</span>
+            <span class="stat-note" id="stat-count-note">Last 7 days</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Average severity</span>
+            <span class="stat-value" id="stat-avg">—</span>
+            <span class="stat-note" id="stat-avg-note">PRO-CTCAE 0–4</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Most reported</span>
+            <span class="stat-value stat-value--text" id="stat-top">—</span>
+            <span class="stat-note" id="stat-top-note">No entries yet</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Highest</span>
+            <span class="stat-value" id="stat-peak">—</span>
+            <span class="stat-note" id="stat-peak-note">Last 7 days</span>
+          </div>
+        </div>
+        <p class="today-line" id="today-summary">No entries today yet.</p>
+
+        <form id="symptom-form" class="card tracker-form" novalidate>
+          <h3>Add a symptom</h3>
+          <p class="date" id="symptom-storage-note">Saved only in this browser on this device.</p>
+
+          <div class="field-row">
+            <div>
+              <label for="symptom-date">Date</label>
+              <input type="date" id="symptom-date" required>
+            </div>
+            <div>
+              <label for="symptom-time">Time</label>
+              <input type="time" id="symptom-time" required>
+            </div>
+          </div>
+
+          <label for="symptom-name">Symptom</label>
+          <select id="symptom-name" required>
+            <option value="">Choose a symptom</option>
+          </select>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="symptom-severity">Severity</label>
+              <span class="severity-readout"><span class="sev-dot" id="severity-dot" aria-hidden="true"></span><output id="severity-output" for="symptom-severity">2 · Moderate</output></span>
+            </div>
+            <input type="range" id="symptom-severity" min="0" max="4" step="1" value="2">
+            <div class="ticks" aria-hidden="true">
+              <span>None</span><span>Mild</span><span>Moderate</span><span>Severe</span><span>Very severe</span>
+            </div>
+          </div>
+
+          <p id="symptom-error" class="notice error" role="alert" hidden></p>
+          <p><button type="submit" id="symptom-save">Save symptom</button> <span id="symptom-status" role="status" class="date"></span></p>
+        </form>
+
+        <div class="filter-block" style="margin-top:1.5rem">
+          <span id="category-label" class="date">Filter by toxicity category</span>
+          <div class="chips" id="category-chips" role="group" aria-labelledby="category-label"></div>
+        </div>
+
+        <figure class="symptom-chart">
+          <figcaption id="symptom-chart-caption">Daily average severity · last 14 days</figcaption>
+          <div id="symptom-chart"></div>
+          <details>
+            <summary>Show daily values</summary>
+            <ul id="symptom-chart-values"></ul>
+          </details>
+        </figure>
+
+        <h3>Entry history</h3>
+        <p id="symptom-empty" class="notice" hidden>No symptoms logged yet. Add your first entry above.</p>
+        <div class="table-scroll" id="symptom-table-wrap">
+          <table id="symptom-table">
+            <caption id="symptom-table-caption">Most recent first</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Time</th>
+                <th scope="col">Symptom</th>
+                <th scope="col">Severity</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="symptom-body"></tbody>
+          </table>
+        </div>
+        <h3>Share for research or care</h3>
+        <p class="date" id="export-note">Download one row per symptom entry as a CSV file for research or your care team. The file uses a random study ID instead of your name, birth date, or medical record number.</p>
+        <p><button type="button" id="export-symptoms" class="button-secondary" disabled>Download symptom data (CSV)</button> <span id="export-status" role="status" class="date"></span></p>
+        <p class="fine">The CSV downloads to this device. Nothing is uploaded automatically. To share your symptoms with a provider, use the encrypted SMART Health Link at the bottom of this page.</p>
+
+        <p class="fine">Severity uses the <a href="https://healthcaredelivery.cancer.gov/pro-ctcae/" target="_blank" rel="noopener noreferrer">NCI PRO-CTCAE</a> 0–4 scale (0 none, 1 mild, 2 moderate, 3 severe, 4 very severe). Categories follow the PRO-CTCAE toxicity domains. This tracker supports your care team; it does not replace their advice.</p>
       </section>
 
       <section id="results-section" aria-labelledby="results-heading" hidden>
@@ -112,7 +355,7 @@
 
       <section id="share-section" aria-labelledby="share-heading" hidden>
         <h2 id="share-heading">SMART Health Link</h2>
-        <p>Creates an encrypted copy of this summary and a SMART Health Link that points to it. Sandbox data only.</p>
+        <p>Creates an encrypted copy of this summary, including your symptom entries, and a SMART Health Link that points to it. Share the link or QR code with your care team. Sandbox data only.</p>
         <p><button id="share" type="button" disabled>Create health link</button></p>
         <p id="share-status" role="status" class="date"></p>
         <div id="share-result" hidden>
@@ -145,7 +388,7 @@
     };
     var NOT_RECORDED = "Not recorded";
     var SVG_NS = "http://www.w3.org/2000/svg";
-    var summary = { patient: null, problems: null, allergies: null, medications: null, immunizations: null, results: null };
+    var summary = { patient: null, problems: null, allergies: null, medications: null, immunizations: null, results: null, symptoms: [] };
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
@@ -158,6 +401,7 @@
         return client.patient.read().then(function (patient) {
           summary.patient = patient;
           showIdentity(patient);
+          initSymptomTracker(patient, client.patient && client.patient.id);
           return Promise.all([loadResults(client), loadSections(client)]).then(enableShare);
         }, function (error) {
           showPageError("We could not load your patient information. " + plainError(error));
@@ -211,6 +455,8 @@
     function showIdentity(patient) {
       document.getElementById("loading").hidden = true;
       document.getElementById("identity-section").hidden = false;
+      document.getElementById("page-nav").hidden = false;
+      document.getElementById("symptoms-section").hidden = false;
       document.getElementById("results-section").hidden = false;
       document.getElementById("summary-section").hidden = false;
       document.getElementById("share-section").hidden = false;
@@ -649,6 +895,631 @@
         || "Medication";
     }
 
+    // ---------------------------------------------------------------------
+    // Symptom tracker
+    // Symptoms are stored in this browser only, keyed by the signed-in
+    // patient id. Nothing is sent to a server and no FHIR resource is written.
+    // ---------------------------------------------------------------------
+    var SYMPTOM_KEY_PREFIX = "onco-symptom-entries:";
+    var SEVERITY_LABELS = ["None", "Mild", "Moderate", "Severe", "Very severe"];
+    var SEVERITY_COLORS = ["#8b877e", "#5d8a4e", "#b08116", "#c26433", "#a33636"];
+
+    var SYMPTOM_CATEGORIES = [
+      { id: "gi", name: "Gastrointestinal", color: "#b85c38" },
+      { id: "constitutional", name: "Constitutional", color: "#a97f16" },
+      { id: "skin", name: "Skin", color: "#ad5670" },
+      { id: "neuro", name: "Neurologic", color: "#56618c" },
+      { id: "pain", name: "Pain", color: "#86557f" },
+      { id: "resp", name: "Respiratory", color: "#2f7576" },
+      { id: "psych", name: "Psychological", color: "#6f7a3e" }
+    ];
+
+    var SYMPTOMS = [
+      { id: "nausea", name: "Nausea", category: "gi" },
+      { id: "vomiting", name: "Vomiting", category: "gi" },
+      { id: "diarrhea", name: "Diarrhea", category: "gi" },
+      { id: "constipation", name: "Constipation", category: "gi" },
+      { id: "appetite", name: "Decreased appetite", category: "gi" },
+      { id: "fatigue", name: "Fatigue", category: "constitutional" },
+      { id: "fever", name: "Fever", category: "constitutional" },
+      { id: "rash", name: "Rash", category: "skin" },
+      { id: "dry-skin", name: "Dry skin", category: "skin" },
+      { id: "hand-foot", name: "Hand-foot syndrome", category: "skin" },
+      { id: "neuropathy", name: "Numbness or tingling", category: "neuro" },
+      { id: "dizziness", name: "Dizziness", category: "neuro" },
+      { id: "pain", name: "Generalized pain", category: "pain" },
+      { id: "headache", name: "Headache", category: "pain" },
+      { id: "dyspnea", name: "Shortness of breath", category: "resp" },
+      { id: "cough", name: "Cough", category: "resp" },
+      { id: "anxiety", name: "Anxiety", category: "psych" },
+      { id: "insomnia", name: "Insomnia", category: "psych" },
+      { id: "low-mood", name: "Low mood", category: "psych" }
+    ];
+
+    var symptomEntries = [];
+    var symptomCategory = "all";
+    var symptomPatientId = null;
+    var symptomStorageOK = true;
+    var symptomTrackerReady = false;
+    var symptomChartDays = 14;
+
+    // Starts the tracker once the patient record is available.
+    function initSymptomTracker(patient, fallbackId) {
+      if (symptomTrackerReady) return;
+      symptomTrackerReady = true;
+      symptomPatientId = (patient && patient.id) || fallbackId || null;
+
+      buildSymptomOptions();
+      buildCategoryChips();
+      setDefaultSymptomDateTime();
+      updateSeverityReadout();
+
+      document.getElementById("symptom-form").addEventListener("submit", handleSymptomSubmit);
+      document.getElementById("symptom-severity").addEventListener("input", updateSeverityReadout);
+      document.getElementById("category-chips").addEventListener("click", handleCategoryClick);
+      document.getElementById("symptom-body").addEventListener("click", handleSymptomTableClick);
+      document.getElementById("export-symptoms").addEventListener("click", exportSymptomCsv);
+
+      if (!symptomPatientId) {
+        document.getElementById("symptom-save").disabled = true;
+        document.getElementById("symptom-storage-note").textContent = "Symptom entries are unavailable until the patient record loads.";
+        var errorNode = document.getElementById("symptom-error");
+        errorNode.hidden = false;
+        errorNode.textContent = "We could not tell which patient is signed in, so symptom entries are turned off.";
+        renderSymptomTracker();
+        return;
+      }
+
+      symptomEntries = loadSymptomEntries(symptomPatientId);
+      window.addEventListener("storage", function (event) {
+        if (event.key === SYMPTOM_KEY_PREFIX + symptomPatientId) {
+          symptomEntries = loadSymptomEntries(symptomPatientId);
+          renderSymptomTracker();
+        }
+      });
+      var resizeTimer;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          renderSymptomChart(filteredSymptomEntries());
+        }, 150);
+      });
+      renderSymptomTracker();
+    }
+
+    // Fills the symptom picker with one optgroup per PRO-CTCAE toxicity category.
+    function buildSymptomOptions() {
+      var select = document.getElementById("symptom-name");
+      SYMPTOM_CATEGORIES.forEach(function (category) {
+        var group = document.createElement("optgroup");
+        group.label = category.name;
+        SYMPTOMS.filter(function (item) { return item.category === category.id; }).forEach(function (item) {
+          var option = document.createElement("option");
+          option.value = item.id;
+          option.textContent = item.name;
+          group.appendChild(option);
+        });
+        select.appendChild(group);
+      });
+    }
+
+    // Builds the category filter buttons once; renderSymptomTracker only updates aria-pressed.
+    function buildCategoryChips() {
+      var host = document.getElementById("category-chips");
+      host.textContent = "";
+      var options = [{ id: "all", name: "All categories" }].concat(SYMPTOM_CATEGORIES);
+      options.forEach(function (option) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "chip";
+        button.setAttribute("data-category", option.id);
+        button.setAttribute("aria-pressed", option.id === symptomCategory ? "true" : "false");
+        button.textContent = option.name;
+        host.appendChild(button);
+      });
+    }
+
+    // Defaults the form to today's date and the current local time.
+    function setDefaultSymptomDateTime() {
+      var now = new Date();
+      document.getElementById("symptom-date").value = localDateValue(now);
+      document.getElementById("symptom-date").max = localDateValue(now);
+      document.getElementById("symptom-time").value = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+    }
+
+    // Updates the severity label, dot colour, and slider accent as the slider moves.
+    function updateSeverityReadout() {
+      var slider = document.getElementById("symptom-severity");
+      var value = Number(slider.value);
+      var label = severityLabel(value);
+      document.getElementById("severity-output").textContent = value + " · " + label;
+      document.getElementById("severity-dot").style.background = severityColor(value);
+      slider.style.accentColor = severityColor(value);
+    }
+
+    // Reads entries for one patient from this browser's local storage.
+    function loadSymptomEntries(patientId) {
+      try {
+        var raw = localStorage.getItem(SYMPTOM_KEY_PREFIX + patientId);
+        if (!raw) return [];
+        var parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(function (item) {
+          return item && typeof item.id === "string" && symptomById(item.symptomId)
+            && isSeverity(item.severity) && isFinite(item.occurredAt);
+        });
+      } catch (error) {
+        noteStorageIssue();
+        return [];
+      }
+    }
+
+    // Saves the current patient's entries in this browser.
+    function persistSymptomEntries() {
+      if (!symptomPatientId) return;
+      try {
+        localStorage.setItem(SYMPTOM_KEY_PREFIX + symptomPatientId, JSON.stringify(symptomEntries));
+      } catch (error) {
+        noteStorageIssue();
+      }
+    }
+
+    // Explains that entries will not survive leaving the page when storage is blocked.
+    function noteStorageIssue() {
+      if (!symptomStorageOK) return;
+      symptomStorageOK = false;
+      var note = document.getElementById("symptom-storage-note");
+      if (note) note.textContent = "This browser blocked local storage, so entries will clear when you leave this page.";
+    }
+
+    // Validates and saves one symptom report, then refreshes the whole tracker.
+    function handleSymptomSubmit(event) {
+      event.preventDefault();
+      hideSymptomError();
+      var dateValue = document.getElementById("symptom-date").value;
+      var timeValue = document.getElementById("symptom-time").value;
+      var symptomId = document.getElementById("symptom-name").value;
+      var severity = Number(document.getElementById("symptom-severity").value);
+
+      if (!dateValue || !timeValue) {
+        showSymptomError("Choose both a date and a time for this symptom.");
+        return;
+      }
+      if (!symptomById(symptomId)) {
+        showSymptomError("Choose a symptom from the list.");
+        return;
+      }
+      var occurredAt = new Date(dateValue + "T" + timeValue).getTime();
+      if (!isFinite(occurredAt)) {
+        showSymptomError("That date and time could not be read. Check both fields and try again.");
+        return;
+      }
+      if (occurredAt > Date.now() + 60 * 1000) {
+        showSymptomError("Choose a time that is not in the future.");
+        return;
+      }
+
+      var entry = {
+        id: makeSymptomId(),
+        symptomId: symptomId,
+        severity: isSeverity(severity) ? severity : 0,
+        occurredAt: occurredAt,
+        createdAt: Date.now()
+      };
+      symptomEntries.push(entry);
+      persistSymptomEntries();
+      renderSymptomTracker();
+
+      var symptom = symptomById(entry.symptomId);
+      document.getElementById("symptom-status").textContent = "Saved " + symptom.name
+        + " (" + severityLabel(entry.severity) + ") for "
+        + formatSymptomDate(entry.occurredAt) + " at " + formatSymptomTime(entry.occurredAt) + ".";
+    }
+
+    // Removes an entry when its Remove button is pressed.
+    function handleSymptomTableClick(event) {
+      var button = event.target.closest ? event.target.closest("button[data-remove]") : null;
+      if (!button) return;
+      var id = button.getAttribute("data-remove");
+      var removed = symptomEntries.filter(function (item) { return item.id === id; })[0];
+      symptomEntries = symptomEntries.filter(function (item) { return item.id !== id; });
+      persistSymptomEntries();
+      renderSymptomTracker();
+      document.getElementById("symptom-status").textContent = removed
+        ? "Removed the " + symptomById(removed.symptomId).name + " entry."
+        : "Entry removed.";
+    }
+
+    // Switches the toxicity category filter used by the chart and entry history.
+    function handleCategoryClick(event) {
+      var button = event.target.closest ? event.target.closest("button[data-category]") : null;
+      if (!button) return;
+      symptomCategory = button.getAttribute("data-category");
+      renderSymptomTracker();
+    }
+
+    // Returns entries matching the active toxicity category.
+    function filteredSymptomEntries() {
+      if (symptomCategory === "all") return symptomEntries.slice();
+      return symptomEntries.filter(function (entry) {
+        var symptom = symptomById(entry.symptomId);
+        return symptom && symptom.category === symptomCategory;
+      });
+    }
+
+    // Redraws stats, chart, and table, and keeps the shared summary in sync.
+    function renderSymptomTracker() {
+      summary.symptoms = symptomEntries.slice();
+      document.getElementById("export-symptoms").disabled = symptomEntries.length === 0;
+      syncCategoryChips();
+      renderSymptomStats();
+      renderSymptomChart(filteredSymptomEntries());
+      renderSymptomTable(filteredSymptomEntries());
+    }
+
+    function syncCategoryChips() {
+      var buttons = document.querySelectorAll("#category-chips button[data-category]");
+      Array.prototype.forEach.call(buttons, function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-category") === symptomCategory ? "true" : "false");
+      });
+    }
+
+    // Fills the four summary tiles and the "today" line from all entries in the last 7 days.
+    function renderSymptomStats() {
+      var start = startOfToday() - 6 * 24 * 60 * 60 * 1000;
+      var now = Date.now();
+      var recent = symptomEntries.filter(function (entry) {
+        return entry.occurredAt >= start && entry.occurredAt <= now + 60 * 1000;
+      });
+
+      document.getElementById("stat-count").textContent = String(recent.length);
+      document.getElementById("stat-count-note").textContent = "Last 7 days";
+
+      var total = recent.reduce(function (sum, entry) { return sum + entry.severity; }, 0);
+      document.getElementById("stat-avg").textContent = recent.length ? (total / recent.length).toFixed(1) : "—";
+      document.getElementById("stat-avg-note").textContent = "PRO-CTCAE 0–4";
+
+      var counts = {};
+      recent.forEach(function (entry) {
+        counts[entry.symptomId] = (counts[entry.symptomId] || 0) + 1;
+      });
+      var topId = null;
+      Object.keys(counts).forEach(function (id) {
+        if (topId === null || counts[id] > counts[topId]) topId = id;
+      });
+      document.getElementById("stat-top").textContent = topId ? symptomById(topId).name : "—";
+      document.getElementById("stat-top-note").textContent = topId ? counts[topId] + (counts[topId] === 1 ? " entry" : " entries") : "No entries yet";
+
+      var peak = null;
+      recent.forEach(function (entry) {
+        if (peak === null || entry.severity > peak.severity) peak = entry;
+      });
+      document.getElementById("stat-peak").textContent = peak ? String(peak.severity) : "—";
+      document.getElementById("stat-peak-note").textContent = peak
+        ? severityLabel(peak.severity) + " · " + symptomById(peak.symptomId).name
+        : "Last 7 days";
+
+      var todayStart = startOfToday();
+      var todayEntries = symptomEntries.filter(function (entry) {
+        return entry.occurredAt >= todayStart && entry.occurredAt <= now + 60 * 1000;
+      });
+      var todayNode = document.getElementById("today-summary");
+      if (!todayEntries.length) {
+        todayNode.textContent = "No entries today yet.";
+      } else {
+        var todayPeak = todayEntries.reduce(function (best, entry) {
+          return !best || entry.severity > best.severity ? entry : best;
+        }, null);
+        todayNode.textContent = "Today: " + todayEntries.length
+          + (todayEntries.length === 1 ? " entry" : " entries") + " · highest "
+          + severityLabel(todayPeak.severity) + " (" + symptomById(todayPeak.symptomId).name + ").";
+      }
+    }
+
+    // Draws the last 14 days of daily average severity for the active category.
+    function renderSymptomChart(entries) {
+      var host = document.getElementById("symptom-chart");
+      var valuesList = document.getElementById("symptom-chart-values");
+      host.textContent = "";
+      valuesList.textContent = "";
+      var categoryName = symptomCategory === "all" ? "All categories" : categoryNameFor(symptomCategory);
+      document.getElementById("symptom-chart-caption").textContent =
+        "Daily average severity · last " + symptomChartDays + " days · " + categoryName;
+
+      var days = [];
+      var today = new Date();
+      for (var offset = symptomChartDays - 1; offset >= 0; offset -= 1) {
+        var date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+        days.push({
+          date: date,
+          start: date.getTime(),
+          end: new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime(),
+          total: 0,
+          count: 0,
+          average: null
+        });
+      }
+      entries.forEach(function (entry) {
+        for (var i = 0; i < days.length; i += 1) {
+          if (entry.occurredAt >= days[i].start && entry.occurredAt < days[i].end) {
+            days[i].total += entry.severity;
+            days[i].count += 1;
+            break;
+          }
+        }
+      });
+      days.forEach(function (day) {
+        if (day.count) day.average = day.total / day.count;
+      });
+
+      var dataDays = days.filter(function (day) { return day.average !== null; });
+      if (!dataDays.length) {
+        var empty = document.createElement("p");
+        empty.className = "notice";
+        empty.textContent = "No entries in this category for the last " + symptomChartDays + " days.";
+        host.appendChild(empty);
+        return;
+      }
+
+      var W = Math.max(280, Math.min(680, Math.round(host.clientWidth || 660)));
+      var H = 240, L = 72, R = 10, T = 14, B = 40;
+      var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
+      svg.setAttribute("aria-label", "Line chart of daily average symptom severity over the last " + symptomChartDays + " days for " + categoryName + ".");
+      function xOf(index) { return L + (index / (symptomChartDays - 1)) * (W - L - R); }
+      function yOf(value) { return T + ((4 - value) / 4) * (H - T - B); }
+
+      for (var value = 0; value <= 4; value += 1) {
+        var y = yOf(value);
+        svg.appendChild(svgEl("line", { x1: L, y1: y, x2: W - R, y2: y, stroke: "#e6dcc8", "stroke-width": 1 }));
+        svg.appendChild(svgEl("text", { x: L - 8, y: y + 4, "text-anchor": "end", "font-size": 12, fill: "#6d6558", "font-family": "inherit" }))
+          .textContent = SEVERITY_LABELS[value];
+      }
+
+      [0, Math.floor((symptomChartDays - 1) / 2), symptomChartDays - 1].forEach(function (index, position) {
+        var anchor = position === 0 ? "start" : position === 2 ? "end" : "middle";
+        var label = svgEl("text", { x: xOf(index), y: H - 14, "text-anchor": anchor, "font-size": 12, fill: "#6d6558", "font-family": "inherit" });
+        label.textContent = formatShortDate(days[index].date);
+        svg.appendChild(label);
+      });
+
+      var segments = [];
+      var current = [];
+      dataDays.forEach(function (day) {
+        var index = days.indexOf(day);
+        if (current.length && index !== current[current.length - 1].index + 1) {
+          segments.push(current);
+          current = [];
+        }
+        current.push({ index: index, average: day.average });
+      });
+      if (current.length) segments.push(current);
+
+      segments.forEach(function (segment) {
+        if (segment.length < 2) return;
+        var points = segment.map(function (point) {
+          return xOf(point.index).toFixed(1) + "," + yOf(point.average).toFixed(1);
+        }).join(" ");
+        svg.appendChild(svgEl("polyline", { points: points, fill: "none", stroke: "#2b6a4d", "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      });
+
+      dataDays.forEach(function (day) {
+        var index = days.indexOf(day);
+        var circle = svgEl("circle", {
+          cx: xOf(index).toFixed(1),
+          cy: yOf(day.average).toFixed(1),
+          r: 4,
+          fill: severityColor(Math.round(day.average)),
+          stroke: "#fffdf7",
+          "stroke-width": 2
+        });
+        var title = svgEl("title", {});
+        title.textContent = formatSymptomDate(day.start) + ": average " + day.average.toFixed(1) + " (" + day.count + (day.count === 1 ? " entry" : " entries") + ")";
+        circle.appendChild(title);
+        svg.appendChild(circle);
+
+        var item = document.createElement("li");
+        item.textContent = formatSymptomDate(day.start) + " — average " + day.average.toFixed(1) + " (" + day.count + (day.count === 1 ? " entry" : " entries") + ")";
+        valuesList.appendChild(item);
+      });
+
+      host.appendChild(svg);
+    }
+
+    // Fills the entry history table, most recent first, capped at 100 rows.
+    function renderSymptomTable(entries) {
+      var sorted = entries.slice().sort(function (a, b) { return b.occurredAt - a.occurredAt; });
+      var body = document.getElementById("symptom-body");
+      var wrap = document.getElementById("symptom-table-wrap");
+      var emptyNode = document.getElementById("symptom-empty");
+      body.textContent = "";
+
+      if (!sorted.length) {
+        emptyNode.hidden = false;
+        emptyNode.textContent = symptomCategory === "all"
+          ? "No symptoms logged yet. Add your first entry above."
+          : "No entries in this category yet. Choose another category or add an entry.";
+        wrap.hidden = true;
+        return;
+      }
+
+      emptyNode.hidden = true;
+      wrap.hidden = false;
+      var shown = sorted.slice(0, 100);
+      var categoryName = symptomCategory === "all" ? "All categories" : categoryNameFor(symptomCategory);
+      document.getElementById("symptom-table-caption").textContent = categoryName + " · " + sorted.length
+        + (sorted.length === 1 ? " entry" : " entries") + (sorted.length > 100 ? " · showing latest 100" : "") + " · most recent first";
+
+      shown.forEach(function (entry) {
+        var symptom = symptomById(entry.symptomId);
+        var row = document.createElement("tr");
+
+        var dateCell = document.createElement("td");
+        dateCell.setAttribute("data-label", "Date");
+        dateCell.textContent = formatSymptomDate(entry.occurredAt);
+        row.appendChild(dateCell);
+
+        var timeCell = document.createElement("td");
+        timeCell.setAttribute("data-label", "Time");
+        timeCell.textContent = formatSymptomTime(entry.occurredAt);
+        row.appendChild(timeCell);
+
+        var symptomCell = document.createElement("td");
+        symptomCell.setAttribute("data-label", "Symptom");
+        var symptomValue = document.createElement("span");
+        symptomValue.className = "cell-value";
+        symptomValue.textContent = symptom.name;
+        var categoryNote = document.createElement("span");
+        categoryNote.className = "cat-note";
+        categoryNote.textContent = categoryNameFor(symptom.category);
+        symptomValue.appendChild(categoryNote);
+        symptomCell.appendChild(symptomValue);
+        row.appendChild(symptomCell);
+
+        var severityCell = document.createElement("td");
+        severityCell.setAttribute("data-label", "Severity");
+        var badge = document.createElement("span");
+        badge.className = "sev-badge";
+        var dot = document.createElement("span");
+        dot.className = "sev-dot";
+        dot.setAttribute("aria-hidden", "true");
+        dot.style.background = severityColor(entry.severity);
+        badge.appendChild(dot);
+        badge.appendChild(document.createTextNode(severityLabel(entry.severity) + " (" + entry.severity + ")"));
+        severityCell.appendChild(badge);
+        row.appendChild(severityCell);
+
+        var actionCell = document.createElement("td");
+        actionCell.setAttribute("data-label", "");
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "link-button";
+        remove.setAttribute("data-remove", entry.id);
+        remove.setAttribute("aria-label", "Remove " + symptom.name + " entry from " + formatSymptomDate(entry.occurredAt) + " at " + formatSymptomTime(entry.occurredAt));
+        remove.textContent = "Remove";
+        actionCell.appendChild(remove);
+        row.appendChild(actionCell);
+
+        body.appendChild(row);
+      });
+    }
+
+    // Downloads every entry as a de-identified CSV for research or care review.
+    // One row per entry, oldest first, with a random study id instead of direct identifiers.
+    function exportSymptomCsv() {
+      if (!symptomEntries.length) return;
+      var studyId = getStudyId();
+      var header = ["study_id", "entry_id", "symptom_id", "symptom", "category", "severity", "severity_label", "occurred_at", "recorded_at", "scale", "source"];
+      var rows = [header.map(csvCell).join(",")];
+      symptomEntries.slice().sort(function (a, b) { return a.occurredAt - b.occurredAt; }).forEach(function (item) {
+        var symptom = symptomById(item.symptomId);
+        rows.push([
+          studyId,
+          item.id,
+          item.symptomId,
+          symptom ? symptom.name : "Unknown",
+          symptom ? categoryNameFor(symptom.category) : "Uncategorized",
+          item.severity,
+          severityLabel(item.severity),
+          new Date(item.occurredAt).toISOString(),
+          new Date(item.createdAt || item.occurredAt).toISOString(),
+          "PRO-CTCAE 0-4",
+          "patient-reported"
+        ].map(csvCell).join(","));
+      });
+      downloadText("oncology-symptoms-" + localDateValue(new Date()) + ".csv", "\uFEFF" + rows.join("\r\n"), "text/csv;charset=utf-8");
+      document.getElementById("export-status").textContent = "Downloaded " + symptomEntries.length
+        + (symptomEntries.length === 1 ? " entry" : " entries") + " (study ID " + studyId.slice(0, 8) + ").";
+    }
+
+    // Returns a random study id kept in this browser, so repeat exports stay linkable
+    // without using the patient's name or medical record number.
+    function getStudyId() {
+      var key = "onco-symptom-study-id:" + symptomPatientId;
+      try {
+        var existing = localStorage.getItem(key);
+        if (existing) return existing;
+        var created = makeSymptomId();
+        localStorage.setItem(key, created);
+        return created;
+      } catch (error) {
+        noteStorageIssue();
+        return makeSymptomId();
+      }
+    }
+
+    function csvCell(value) {
+      var text = value === null || value === undefined ? "" : String(value);
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+
+    function showSymptomError(message) {
+      var node = document.getElementById("symptom-error");
+      node.hidden = false;
+      node.textContent = message;
+    }
+
+    function hideSymptomError() {
+      document.getElementById("symptom-error").hidden = true;
+    }
+
+    function symptomById(id) {
+      for (var i = 0; i < SYMPTOMS.length; i += 1) {
+        if (SYMPTOMS[i].id === id) return SYMPTOMS[i];
+      }
+      return null;
+    }
+
+    function categoryNameFor(id) {
+      for (var i = 0; i < SYMPTOM_CATEGORIES.length; i += 1) {
+        if (SYMPTOM_CATEGORIES[i].id === id) return SYMPTOM_CATEGORIES[i].name;
+      }
+      return "Uncategorized";
+    }
+
+    function severityLabel(value) {
+      var index = Math.max(0, Math.min(4, Math.round(value)));
+      return SEVERITY_LABELS[index];
+    }
+
+    function severityColor(value) {
+      var index = Math.max(0, Math.min(4, Math.round(value)));
+      return SEVERITY_COLORS[index];
+    }
+
+    function isSeverity(value) {
+      return typeof value === "number" && value >= 0 && value <= 4 && Math.floor(value) === value;
+    }
+
+    function makeSymptomId() {
+      if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+      return "s-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    }
+
+    function startOfToday() {
+      var now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    }
+
+    function pad2(value) {
+      return value < 10 ? "0" + value : String(value);
+    }
+
+    function localDateValue(date) {
+      return date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
+    }
+
+    function formatSymptomDate(value) {
+      return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function formatSymptomTime(value) {
+      return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    }
+
+    function formatShortDate(date) {
+      return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+
     // Builds the SMART Health Link when the student presses "Create health link".
     // REQUESTS nothing from any server. It encrypts the summary already loaded in this page,
     // downloads it as ips.txt, and builds a link whose file address is ips.txt on this same site.
@@ -701,9 +1572,9 @@
 
     // Saves a text file to the student's downloads folder.
     // Student sees: the browser downloading a file with the given name.
-    function downloadText(name, text) {
+    function downloadText(name, text, type) {
       var link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+      link.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" }));
       link.download = name;
       document.body.appendChild(link);
       link.click();
@@ -721,7 +1592,10 @@
       var medications = (data.medications || []).map(entry);
       var immunizations = (data.immunizations || []).map(entry);
       var results = (data.results || []).map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
+      var symptoms = (data.symptoms || []).map(function (item) {
+        return symptomObservation(item, patient.id);
+      }).map(entry);
+      entries = entries.concat(problems, allergies, medications, immunizations, results, symptoms);
 
       var composition = {
         resourceType: "Composition",
@@ -736,7 +1610,8 @@
           ipsSection("Allergies and intolerances", "48765-2", allergies),
           ipsSection("Medications", "10160-0", medications),
           ipsSection("Immunizations", "11369-6", immunizations),
-          ipsSection("Results", "30954-2", results)
+          ipsSection("Results", "30954-2", results),
+          textSection("Patient-reported symptoms", symptoms)
         ]
       };
       entries.unshift(entry(composition));
@@ -753,6 +1628,44 @@
     function entry(resource) {
       if (!resource.id) resource.id = crypto.randomUUID();
       return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+    }
+
+    // Builds one Composition section whose code is text only, used when no
+    // suitable LOINC code is available for the section.
+    function textSection(title, entries) {
+      var out = { title: title, code: { text: title } };
+      if (entries.length) {
+        out.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else {
+        out.emptyReason = { text: "No information available" };
+      }
+      return out;
+    }
+
+    // Turns one locally stored symptom entry into a patient-reported Observation.
+    // valueInteger holds the PRO-CTCAE severity from 0 (none) to 4 (very severe).
+    function symptomObservation(item, patientId) {
+      var symptom = symptomById(item.symptomId);
+      var name = symptom ? symptom.name : "Symptom";
+      var category = symptom ? categoryNameFor(symptom.category) : "Uncategorized";
+      return {
+        resourceType: "Observation",
+        status: "final",
+        category: [{
+          coding: [{
+            system: "http://terminology.hl7.org/CodeSystem/observation-category",
+            code: "survey",
+            display: "Survey"
+          }]
+        }],
+        code: { text: "Patient-reported " + name.toLowerCase() + " severity" },
+        subject: { reference: "urn:uuid:" + patientId },
+        effectiveDateTime: new Date(item.occurredAt).toISOString(),
+        valueInteger: item.severity,
+        note: [{
+          text: "PRO-CTCAE severity scale: 0 none, 1 mild, 2 moderate, 3 severe, 4 very severe. Toxicity category: " + category + "."
+        }]
+      };
     }
 
     // Builds one Composition section; if it has no entries it says so with emptyReason.
