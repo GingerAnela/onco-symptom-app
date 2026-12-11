@@ -35,7 +35,7 @@ This is a patient standalone launch, not an EHR launch. `launch.html` constructs
 | FHIR server base URL (`iss`) | A sandbox URL built from `https://launch.smarthealthit.org/v/r4/sim/` plus the encoded launch options |
 | Client ID | `my_web_app` |
 | Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read` |
-| Redirect URI | `index.html` |
+| Redirect URI | `index.html`, resolved by the SMART client to `https://gingeranela.github.io/onco-symptom-app/index.html` |
 | Authorization call | `FHIR.oauth2.authorize()` in `launch.html` |
 | Return and initialization | `FHIR.oauth2.ready()` in `index.html` |
 
