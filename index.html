@@ -1,202 +1,323 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Oncology Symptom Monitor</title>
+  <title>My summary | SMART Patient App</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 15px; }
-    h1 { color: #1F3864; }
-    h2 { color: #2E5597; margin-top: 25px; }
-    label { display: block; margin-top: 12px; font-size: 17px; }
-    input[type=number] { width: 60px; font-size: 16px; margin-left: 8px; }
-    button { margin-top: 15px; padding: 10px 18px; font-size: 16px; cursor: pointer; }
-    .toggle { float: right; }
-    .toggle button { margin: 0 0 0 5px; padding: 6px 12px; border: 1px solid #1F3864; background: white; color: #1F3864; }
-    .toggle button.active { background: #1F3864; color: white; }
-    .alert { color: #B00020; font-weight: bold; }
-    .ok { color: #1B5E20; }
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    section { margin-top: 1.5rem; }
+    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
+    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+    button, textarea { font: inherit; }
+    textarea { width: 100%; min-height: 6rem; }
+    .error { color: #8a1f1f; }
+    .muted { color: #444; }
+    #qr { display: none; margin-top: 0.75rem; }
   </style>
 </head>
 <body>
-  <div class="toggle">
-    <button id="btn-en" onclick="setLang('en')">English</button>
-    <button id="btn-es" onclick="setLang('es')">Español</button>
-  </div>
+  <main>
+    <h1>My summary</h1>
 
-  <h1 data-t="title"></h1>
+    <section id="signed-out">
+      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <ul>
+        <li><a href="./launch.html">Sign in</a></li>
+        <li><a href="./health.html">Health check</a></li>
+      </ul>
+    </section>
 
-  <h2 data-t="patientHeading"></h2>
-  <div id="patient"></div>
+    <section id="record" hidden>
+      <h2>Patient</h2>
+      <p id="identity"></p>
 
-  <h2 data-t="conditionsHeading"></h2>
-  <ul id="conditions"></ul>
+      <h2>Problems</h2>
+      <ul id="problems"></ul>
+      <h2>Allergies</h2>
+      <ul id="allergies"></ul>
+      <h2>Medications</h2>
+      <ul id="medications"></ul>
+      <h2>Immunizations</h2>
+      <ul id="immunizations"></ul>
+      <h2>Results</h2>
+      <ul id="results"></ul>
 
-  <h2 data-t="checkHeading"></h2>
-  <p data-t="instructions"></p>
-  <label><span data-t="nausea"></span> <input type="number" id="nausea" min="0" max="10" value="0"></label>
-  <label><span data-t="fatigue"></span> <input type="number" id="fatigue" min="0" max="10" value="0"></label>
-  <label><span data-t="pain"></span> <input type="number" id="pain" min="0" max="10" value="0"></label>
-  <button id="submit" data-t="submit"></button>
-  <p id="result"></p>
+      <section>
+        <h2>SMART Health Link</h2>
+        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+        <p><button id="share" type="button">Create health link</button></p>
+        <p id="share-status" class="muted"></p>
+        <textarea id="share-link" hidden readonly></textarea>
+        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+      </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/fhirclient/build/fhir-client.js"></script>
+      <p><a href="./" id="sign-out">Sign out</a></p>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+  </main>
   <script>
-    // ---------- 1. All screen text in both languages ----------
-    var text = {
-      en: {
-        title: "Oncology Symptom Monitor",
-        patientHeading: "Patient",
-        conditionsHeading: "Conditions",
-        checkHeading: "Weekly Symptom Check",
-        instructions: "Rate each symptom from 0 (none) to 10 (worst possible).",
-        nausea: "Nausea",
-        fatigue: "Fatigue",
-        pain: "Pain",
-        submit: "Submit symptoms",
-        loading: "Loading...",
-        born: "Born",
-        unknown: "Unknown",
-        noConditions: "No conditions found",
-        unnamed: "Unnamed condition",
-        saved: "Saved. Record ID: ",
-        alert: "ALERT: One or more symptoms are 7 or higher. Your care team will be notified.",
-        noAlert: "Thank you. No severe symptoms reported.",
-        invalid: "Please enter a number from 0 to 10 for each symptom.",
-        error: "Error: ",
-        launchError: "Launch error: "
-      },
-      es: {
-        title: "Monitor de Síntomas de Oncología",
-        patientHeading: "Paciente",
-        conditionsHeading: "Condiciones",
-        checkHeading: "Revisión Semanal de Síntomas",
-        instructions: "Califique cada síntoma de 0 (ninguno) a 10 (el peor posible).",
-        nausea: "Náuseas",
-        fatigue: "Fatiga",
-        pain: "Dolor",
-        submit: "Enviar síntomas",
-        loading: "Cargando...",
-        born: "Fecha de nacimiento",
-        unknown: "Desconocido",
-        noConditions: "No se encontraron condiciones",
-        unnamed: "Condición sin nombre",
-        saved: "Guardado. Número de registro: ",
-        alert: "ALERTA: Uno o más síntomas son 7 o más. Se notificará a su equipo de atención.",
-        noAlert: "Gracias. No se reportaron síntomas graves.",
-        invalid: "Por favor ingrese un número del 0 al 10 para cada síntoma.",
-        error: "Error: ",
-        launchError: "Error al iniciar: "
-      }
-    };
+    var params = new URLSearchParams(location.search);
+    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var summary = null;
 
-    // ---------- 2. Language switching ----------
-    var lang = localStorage.getItem("symptomAppLang") || "en";
-    var patientData = null;
-
-    function t(key) { return text[lang][key]; }
-
-    function setLang(newLang) {
-      lang = newLang;
-      localStorage.setItem("symptomAppLang", lang);   // remember the choice
-      document.documentElement.lang = lang;           // tells screen readers the language
-      document.querySelectorAll("[data-t]").forEach(function (el) {
-        el.textContent = t(el.getAttribute("data-t"));
-      });
-      document.getElementById("btn-en").classList.toggle("active", lang === "en");
-      document.getElementById("btn-es").classList.toggle("active", lang === "es");
-      showPatient();
-      document.getElementById("result").textContent = "";
-    }
-
-    function showPatient() {
-      var box = document.getElementById("patient");
-      if (!patientData) { box.textContent = t("loading"); return; }
-      var name = patientData.name && patientData.name[0];
-      var full = name ? (name.given || []).join(" ") + " " + (name.family || "") : t("unknown");
-      box.textContent = full + " | " + t("born") + ": " + (patientData.birthDate || t("unknown"));
-    }
-
-    setLang(lang);   // apply the saved or default language on page load
-
-    // ---------- 3. SMART on FHIR connection ----------
-    // If someone opens the site address directly, send them to sign in first.
-    if (location.search.indexOf("code=") === -1 && !sessionStorage.getItem("SMART_KEY")) {
-      location.replace("launch.html");
-    }
-
-    FHIR.oauth2.ready().then(function (client) {
-
-      // Read the Patient in context
-      client.patient.read().then(function (p) {
-        patientData = p;
-        showPatient();
+    FHIR.oauth2.ready()
+      .then(loadSummary)
+      .then(showSummary)
+      .catch(function (error) {
+        if (cameBackFromAuth) showError(error);
       });
 
-      // Search this patient's Conditions
-      client.request("Condition?patient=" + client.patient.id).then(function (bundle) {
-        var list = document.getElementById("conditions");
-        var entries = bundle.entry || [];
-        list.innerHTML = "";
-        if (entries.length === 0) {
-          var li = document.createElement("li");
-          li.setAttribute("data-t", "noConditions");
-          li.textContent = t("noConditions");
-          list.appendChild(li);
-        }
-        entries.forEach(function (e) {
-          var li = document.createElement("li");
-          li.textContent = (e.resource.code && e.resource.code.text) || t("unnamed");
-          list.appendChild(li);
-        });
-      });
-
-      // Create a QuestionnaireResponse when the patient submits
-      document.getElementById("submit").onclick = function () {
-        var ids = ["nausea", "fatigue", "pain"];
-        var english = { nausea: "Nausea", fatigue: "Fatigue", pain: "Pain" };
-        var result = document.getElementById("result");
-
-        // Check that every answer is a whole number from 0 to 10
-        var scores = {};
-        for (var i = 0; i < ids.length; i++) {
-          var v = parseInt(document.getElementById(ids[i]).value, 10);
-          if (isNaN(v) || v < 0 || v > 10) {
-            result.className = "alert";
-            result.textContent = t("invalid");
-            return;
-          }
-          scores[ids[i]] = v;
-        }
-
-        var qr = {
-          resourceType: "QuestionnaireResponse",
-          language: lang,                       // records "en" or "es"
-          status: "completed",
-          subject: { reference: "Patient/" + client.patient.id },
-          authored: new Date().toISOString(),
-          item: ids.map(function (id) {
-            return {
-              linkId: id,                       // same in both languages
-              text: english[id],                // stored in English for the care team
-              answer: [{ valueInteger: scores[id] }]
-            };
-          })
-        };
-
-        client.create(qr).then(function (saved) {
-          var severe = ids.some(function (id) { return scores[id] >= 7; });
-          result.className = severe ? "alert" : "ok";
-          result.textContent = t("saved") + saved.id + " | " + (severe ? t("alert") : t("noAlert"));
-        }).catch(function (err) {
-          result.className = "alert";
-          result.textContent = t("error") + err.message;
-        });
-      };
-
-    }).catch(function (err) {
-      document.getElementById("patient").textContent = t("launchError") + err.message;
+    document.getElementById("sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      sessionStorage.clear();
+      location.href = "./";
     });
+
+    document.getElementById("share").addEventListener("click", function () {
+      createHealthLink(summary).catch(function (error) {
+        document.getElementById("share-status").textContent = error.message || String(error);
+      });
+    });
+
+    // The sandbox does not implement Patient/$summary. These reads are the
+    // sections of an International Patient Summary, scoped to the signed-in patient.
+    function loadSummary(client) {
+      var id = client.patient.id;
+      return Promise.all([
+        client.patient.read(),
+        search(client, "Condition", id),
+        search(client, "AllergyIntolerance", id),
+        search(client, "MedicationRequest", id),
+        search(client, "Immunization", id),
+        search(client, "Observation", id)
+      ]).then(function (rows) {
+        summary = {
+          patient: rows[0],
+          problems: rows[1],
+          allergies: rows[2],
+          medications: rows[3],
+          immunizations: rows[4],
+          results: rows[5]
+        };
+        return summary;
+      });
+    }
+
+    function search(client, type, patientId) {
+      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
+        .then(function (bundle) {
+          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+        })
+        .catch(function () { return []; });
+    }
+
+    function showSummary(data) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("record").hidden = false;
+      var patient = data.patient;
+      document.getElementById("identity").textContent = [
+        formatName(patient),
+        patient.gender || "gender not recorded",
+        patient.birthDate || "birth date not recorded",
+        formatAge(patient.birthDate)
+      ].join(" · ");
+      fillList("problems", data.problems, function (item) { return codeText(item.code); });
+      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
+      fillList("medications", data.medications, medicationName);
+      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
+      fillList("results", data.results, resultLine);
+    }
+
+    function fillList(id, items, label) {
+      var list = document.getElementById(id);
+      list.textContent = "";
+      if (!items.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "None recorded";
+        list.appendChild(empty);
+        return;
+      }
+      items.forEach(function (item) {
+        var li = document.createElement("li");
+        li.textContent = label(item) || "Unnamed";
+        list.appendChild(li);
+      });
+    }
+
+    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
+    // then put that short manifest URL in the link. Spec:
+    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    async function createHealthLink(data) {
+      var status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var bundle = ipsBundle(data);
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var key = base64url(keyBytes);
+      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(keyBytes);
+
+      status.textContent = "Hosting the encrypted file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      var shl = await created.json();
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: {
+          "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken
+        },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: key,
+        label: "International Patient Summary"
+      };
+      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
+      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+
+      var box = document.getElementById("share-link");
+      box.hidden = false;
+      box.value = viewer;
+      await drawQr(viewer);
+      status.textContent = "Scan this code, or copy the link.";
+    }
+
+    function drawQr(text) {
+      var holder = document.getElementById("qr");
+      holder.style.display = "block";
+      holder.textContent = "";
+      new QRCode(holder, {
+        text: text,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
+      });
+    }
+
+    function ipsBundle(data) {
+      var patient = data.patient;
+      var entries = [entry(patient)];
+      var problems = data.problems.map(entry);
+      var allergies = data.allergies.map(entry);
+      var medications = data.medications.map(entry);
+      var immunizations = data.immunizations.map(entry);
+      var results = data.results.map(entry);
+      entries = entries.concat(problems, allergies, medications, immunizations, results);
+
+      var composition = {
+        resourceType: "Composition",
+        status: "final",
+        type: loinc("60591-5", "Patient summary Document"),
+        subject: { reference: "urn:uuid:" + patient.id },
+        date: new Date().toISOString(),
+        title: "International Patient Summary",
+        author: [{ display: "SMART Patient App" }],
+        section: [
+          section("Problems", "11450-4", problems),
+          section("Allergies and intolerances", "48765-2", allergies),
+          section("Medications", "10160-0", medications),
+          section("Immunizations", "11369-6", immunizations),
+          section("Results", "30954-2", results)
+        ]
+      };
+      entries.unshift(entry(composition));
+
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: entries
+      };
+    }
+
+    function entry(resource) {
+      if (!resource.id) resource.id = crypto.randomUUID();
+      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+    }
+
+    function section(title, code, entries) {
+      var section = { title: title, code: loinc(code, title) };
+      if (entries.length) {
+        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else {
+        section.emptyReason = { text: "No information available" };
+      }
+      return section;
+    }
+
+    function loinc(code, display) {
+      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
+    }
+
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    function medicationName(resource) {
+      return codeText(resource.medicationCodeableConcept)
+        || (resource.medicationReference && resource.medicationReference.display)
+        || "Medication";
+    }
+
+    function resultLine(resource) {
+      var name = codeText(resource.code) || "Result";
+      var quantity = resource.valueQuantity;
+      if (quantity && quantity.value != null) {
+        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
+      }
+      if (resource.valueString) return name + ": " + resource.valueString;
+      return name;
+    }
+
+    function formatName(patient) {
+      var names = Array.isArray(patient.name) ? patient.name : [];
+      var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
+      if (!name) return "Name not recorded";
+      if (name.text) return name.text;
+      var given = Array.isArray(name.given) ? name.given.join(" ") : "";
+      return (given + " " + (name.family || "")).trim() || "Name not recorded";
+    }
+
+    function formatAge(birthDate) {
+      if (!birthDate) return "age not recorded";
+      var parts = birthDate.split("-");
+      var year = Number(parts[0]);
+      var month = Number(parts[1] || 1) - 1;
+      var day = Number(parts[2] || 1);
+      var today = new Date();
+      var age = today.getFullYear() - year;
+      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
+      return age + " years";
+    }
+
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+
+    function showError(error) {
+      var node = document.getElementById("error");
+      node.hidden = false;
+      node.textContent = (error && error.message) || String(error);
+    }
   </script>
 </body>
 </html>
