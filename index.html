@@ -34,6 +34,9 @@
     figure.trend svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     figure.trend details { margin-top: 0.25rem; }
     figure.trend summary { cursor: pointer; color: var(--link); padding: 0.4rem 0; }
+    .qr-box { display: inline-block; background: #ffffff; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; }
+    .qr-box svg { display: block; width: 12rem; height: 12rem; }
+    #qr-url { overflow-wrap: anywhere; }
     @media (max-width: 30rem) {
       body { padding: 0.75rem; }
       th, td { padding: 0.5rem 0.25rem; }
@@ -51,6 +54,13 @@
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
+
+      <section id="qr-section" aria-labelledby="qr-heading" hidden>
+        <h2 id="qr-heading">Open on your phone</h2>
+        <p>Scan this code with your phone camera to open the sign-in page. It holds only the web address below, not any health information.</p>
+        <div id="qr-code" class="qr-box"></div>
+        <p class="date">Address: <span id="qr-url"></span></p>
+      </section>
     </section>
 
     <div id="record" hidden>
@@ -524,6 +534,281 @@
         return db - da;
       });
     }
+
+    // Shows a QR code for this app's sign-in page (launch.html) on the signed-out view.
+    // REQUESTS nothing and reads no patient field. The code holds only the web address of launch.html,
+    // so it never contains health information.
+    // Student sees: an "Open on your phone" box with a scannable code and the address as text,
+    // or nothing if the code cannot be made.
+    function showSignInQr() {
+      var address = new URL("launch.html", location.href);
+      address.search = "";
+      address.hash = "";
+      var text = address.href;
+      var qr = makeQr(text);
+      if (!qr) return;
+      document.getElementById("qr-url").textContent = text;
+      document.getElementById("qr-code").appendChild(drawQr(qr, "QR code that opens the sign-in page at " + text));
+      document.getElementById("qr-section").hidden = false;
+    }
+
+    // Draws the QR grid as a crisp black-and-white SVG image with the required blank border.
+    // Student sees: the square QR code; screen readers hear the label and the address.
+    function drawQr(qr, label) {
+      var quiet = 4, total = qr.size + quiet * 2;
+      var svg = svgEl("svg", { viewBox: "0 0 " + total + " " + total, role: "img", "shape-rendering": "crispEdges" });
+      svg.setAttribute("aria-label", label);
+      svg.appendChild(svgEl("rect", { x: 0, y: 0, width: total, height: total, fill: "#ffffff" }));
+      var path = "";
+      for (var y = 0; y < qr.size; y++) for (var x = 0; x < qr.size; x++) {
+        if (qr.modules[y][x]) path += "M" + (x + quiet) + " " + (y + quiet) + "h1v1h-1z";
+      }
+      svg.appendChild(svgEl("path", { d: path, fill: "#000000" }));
+      return svg;
+    }
+
+    var QR_ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
+    var QR_NUM_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+
+    // Makes a QR code (error correction level M) for a piece of text, in plain JavaScript.
+    // It requests nothing and reads no patient field. It only turns the text into a grid of dark and light squares.
+    // Student sees: nothing by itself; drawQr() uses the grid to show the code. Returns null if the text is too long.
+    function makeQr(text) {
+      var bytes = Array.prototype.slice.call(new TextEncoder().encode(text));
+      var version = 0, dataCapacity = 0;
+      for (var v = 1; v <= 10; v++) {
+        var cap = qrDataCodewords(v) * 8;
+        var needed = 4 + (v < 10 ? 8 : 16) + bytes.length * 8;
+        if (needed <= cap) { version = v; dataCapacity = cap; break; }
+      }
+      if (!version) return null;
+
+      var bits = [];
+      function push(value, count) { for (var i = count - 1; i >= 0; i--) bits.push((value >>> i) & 1); }
+      push(4, 4);
+      push(bytes.length, version < 10 ? 8 : 16);
+      bytes.forEach(function (b) { push(b, 8); });
+      push(0, Math.min(4, dataCapacity - bits.length));
+      push(0, (8 - bits.length % 8) % 8);
+      for (var pad = 0xEC; bits.length < dataCapacity; pad ^= 0xEC ^ 0x11) push(pad, 8);
+      var data = [];
+      for (var i = 0; i < bits.length; i += 8) {
+        var byte = 0;
+        for (var j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+        data.push(byte);
+      }
+
+      var codewords = qrAddEcc(data, version);
+      var size = version * 4 + 17;
+      var modules = [], isFunction = [];
+      for (var y = 0; y < size; y++) { modules.push(new Array(size).fill(false)); isFunction.push(new Array(size).fill(false)); }
+      function setFunction(x, y, dark) { modules[y][x] = dark; isFunction[y][x] = true; }
+
+      for (var k = 0; k < size; k++) { setFunction(6, k, k % 2 === 0); setFunction(k, 6, k % 2 === 0); }
+      function finder(cx, cy) {
+        for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+          var dist = Math.max(Math.abs(dx), Math.abs(dy)), xx = cx + dx, yy = cy + dy;
+          if (xx >= 0 && xx < size && yy >= 0 && yy < size) setFunction(xx, yy, dist !== 2 && dist !== 4);
+        }
+      }
+      finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+      var align = qrAlignPositions(version, size);
+      for (var a = 0; a < align.length; a++) for (var b = 0; b < align.length; b++) {
+        if ((a === 0 && b === 0) || (a === 0 && b === align.length - 1) || (a === align.length - 1 && b === 0)) continue;
+        for (var dy2 = -2; dy2 <= 2; dy2++) for (var dx2 = -2; dx2 <= 2; dx2++) {
+          setFunction(align[a] + dx2, align[b] + dy2, Math.max(Math.abs(dx2), Math.abs(dy2)) !== 1);
+        }
+      }
+      function formatBits(mask) {
+        var d = mask, rem = d;
+        for (var n = 0; n < 10; n++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        var fb = ((d << 10) | rem) ^ 0x5412;
+        function bit(n2) { return ((fb >>> n2) & 1) !== 0; }
+        for (var n3 = 0; n3 <= 5; n3++) setFunction(8, n3, bit(n3));
+        setFunction(8, 7, bit(6)); setFunction(8, 8, bit(7)); setFunction(7, 8, bit(8));
+        for (var n4 = 9; n4 < 15; n4++) setFunction(14 - n4, 8, bit(n4));
+        for (var n5 = 0; n5 < 8; n5++) setFunction(size - 1 - n5, 8, bit(n5));
+        for (var n6 = 8; n6 < 15; n6++) setFunction(8, size - 15 + n6, bit(n6));
+        setFunction(8, size - 8, true);
+      }
+      formatBits(0);
+      if (version >= 7) {
+        var vr = version;
+        for (var m = 0; m < 12; m++) vr = (vr << 1) ^ ((vr >>> 11) * 0x1F25);
+        var vb = (version << 12) | vr;
+        for (var q = 0; q < 18; q++) {
+          var on = ((vb >>> q) & 1) !== 0, p1 = size - 11 + q % 3, p2 = Math.floor(q / 3);
+          setFunction(p1, p2, on); setFunction(p2, p1, on);
+        }
+      }
+
+      var idx = 0;
+      for (var right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (var vert = 0; vert < size; vert++) for (var s = 0; s < 2; s++) {
+          var x = right - s, up = ((right + 1) & 2) === 0, yy2 = up ? size - 1 - vert : vert;
+          if (!isFunction[yy2][x] && idx < codewords.length * 8) {
+            modules[yy2][x] = ((codewords[idx >>> 3] >>> (7 - (idx & 7))) & 1) !== 0;
+            idx++;
+          }
+        }
+      }
+
+      var best = -1, bestScore = Infinity;
+      for (var mask = 0; mask < 8; mask++) {
+        qrApplyMask(modules, isFunction, size, mask);
+        var score = qrPenalty(modules, size);
+        if (score < bestScore) { bestScore = score; best = mask; }
+        qrApplyMask(modules, isFunction, size, mask);
+      }
+      qrApplyMask(modules, isFunction, size, best);
+      formatBits(best);
+      return { size: size, modules: modules, version: version, mask: best };
+    }
+
+    // Counts how many data bytes fit in one QR version at level M.
+    function qrDataCodewords(version) {
+      var raw = (16 * version + 128) * version + 64;
+      if (version >= 2) {
+        var n = Math.floor(version / 7) + 2;
+        raw -= (25 * n - 10) * n - 55;
+        if (version >= 7) raw -= 36;
+      }
+      return Math.floor(raw / 8) - QR_ECC_PER_BLOCK[version] * QR_NUM_BLOCKS[version];
+    }
+
+    // Finds where the small alignment squares go for this QR version.
+    function qrAlignPositions(version, size) {
+      if (version === 1) return [];
+      var n = Math.floor(version / 7) + 2;
+      var step = Math.ceil((version * 4 + 4) / (n * 2 - 2)) * 2;
+      var result = [6];
+      for (var pos = size - 7; result.length < n; pos -= step) result.splice(1, 0, pos);
+      return result;
+    }
+
+    // Adds the error-correction bytes that let a phone camera read a slightly damaged code.
+    function qrAddEcc(data, version) {
+      var numBlocks = QR_NUM_BLOCKS[version], eccLen = QR_ECC_PER_BLOCK[version];
+      var raw = (16 * version + 128) * version + 64;
+      if (version >= 2) {
+        var n = Math.floor(version / 7) + 2;
+        raw -= (25 * n - 10) * n - 55;
+        if (version >= 7) raw -= 36;
+      }
+      var rawCodewords = Math.floor(raw / 8);
+      var shortBlocks = numBlocks - rawCodewords % numBlocks;
+      var shortLen = Math.floor(rawCodewords / numBlocks);
+      var divisor = qrDivisor(eccLen), blocks = [], k = 0;
+      for (var i = 0; i < numBlocks; i++) {
+        var len = shortLen - eccLen + (i < shortBlocks ? 0 : 1);
+        var chunk = data.slice(k, k + len);
+        k += len;
+        var ecc = qrRemainder(chunk, divisor);
+        if (i < shortBlocks) chunk.push(0);
+        blocks.push(chunk.concat(ecc));
+      }
+      var out = [];
+      for (var c = 0; c < blocks[0].length; c++) {
+        for (var b = 0; b < blocks.length; b++) {
+          if (c !== shortLen - eccLen || b >= shortBlocks) out.push(blocks[b][c]);
+        }
+      }
+      return out;
+    }
+
+    // Multiplies two numbers in the math system QR error correction uses.
+    function qrMultiply(x, y) {
+      var z = 0;
+      for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; }
+      return z;
+    }
+
+    function qrDivisor(degree) {
+      var result = [];
+      for (var i = 0; i < degree - 1; i++) result.push(0);
+      result.push(1);
+      var root = 1;
+      for (var d = 0; d < degree; d++) {
+        for (var j = 0; j < result.length; j++) {
+          result[j] = qrMultiply(result[j], root);
+          if (j + 1 < result.length) result[j] ^= result[j + 1];
+        }
+        root = qrMultiply(root, 0x02);
+      }
+      return result;
+    }
+
+    function qrRemainder(data, divisor) {
+      var result = divisor.map(function () { return 0; });
+      data.forEach(function (b) {
+        var factor = b ^ result.shift();
+        result.push(0);
+        divisor.forEach(function (coef, i) { result[i] ^= qrMultiply(coef, factor); });
+      });
+      return result;
+    }
+
+    // Flips the squares in one of the 8 standard patterns so the code never has big blank areas.
+    function qrApplyMask(modules, isFunction, size, mask) {
+      for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+        var invert;
+        switch (mask) {
+          case 0: invert = (x + y) % 2 === 0; break;
+          case 1: invert = y % 2 === 0; break;
+          case 2: invert = x % 3 === 0; break;
+          case 3: invert = (x + y) % 3 === 0; break;
+          case 4: invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+          case 5: invert = x * y % 2 + x * y % 3 === 0; break;
+          case 6: invert = (x * y % 2 + x * y % 3) % 2 === 0; break;
+          default: invert = ((x + y) % 2 + x * y % 3) % 2 === 0;
+        }
+        if (!isFunction[y][x] && invert) modules[y][x] = !modules[y][x];
+      }
+    }
+
+    // Scores how easy a pattern is to scan (lower is better) so the best of the 8 patterns is used.
+    function qrPenalty(modules, size) {
+      var score = 0, dark = 0, x, y, run, i;
+      for (y = 0; y < size; y++) {
+        run = 1;
+        for (x = 1; x < size; x++) {
+          if (modules[y][x] === modules[y][x - 1]) { run++; if (run === 5) score += 3; else if (run > 5) score++; } else run = 1;
+        }
+      }
+      for (x = 0; x < size; x++) {
+        run = 1;
+        for (y = 1; y < size; y++) {
+          if (modules[y][x] === modules[y - 1][x]) { run++; if (run === 5) score += 3; else if (run > 5) score++; } else run = 1;
+        }
+      }
+      for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) {
+        var c = modules[y][x];
+        if (c === modules[y][x + 1] && c === modules[y + 1][x] && c === modules[y + 1][x + 1]) score += 3;
+      }
+      var pattern = [true, false, true, true, true, false, true];
+      function hasPattern(get) {
+        for (var s = 0; s + 7 <= size; s++) {
+          var ok = true;
+          for (var t = 0; t < 7; t++) if (get(s + t) !== pattern[t]) { ok = false; break; }
+          if (!ok) continue;
+          var before = true, after = true;
+          for (var u = 1; u <= 4; u++) {
+            if (s - u >= 0 && get(s - u)) before = false;
+            if (s + 6 + u < size && get(s + 6 + u)) after = false;
+          }
+          if (before || after) score += 40;
+        }
+      }
+      for (y = 0; y < size; y++) (function (row) { hasPattern(function (n) { return modules[row][n]; }); })(y);
+      for (x = 0; x < size; x++) (function (col) { hasPattern(function (n) { return modules[n][col]; }); })(x);
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (modules[y][x]) dark++;
+      var total = size * size;
+      score += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+      return score;
+    }
+
+    showSignInQr();
   </script>
 </body>
 </html>
