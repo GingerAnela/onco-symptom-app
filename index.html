@@ -24,6 +24,7 @@
     th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.5rem; border-top: 1px solid var(--line); }
     thead th { border-top: 0; border-bottom: 2px solid var(--text); font-size: 0.95rem; }
     tbody th { font-weight: 600; }
+    tbody th.group { background: var(--panel); border-top: 2px solid var(--text); font-size: 1rem; }
     .date { color: var(--muted); font-size: 0.95rem; }
     .notice { border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: 6px; padding: 0.75rem 1rem; margin: 0; }
     .notice.error { background: var(--err-bg); border-color: var(--err); color: var(--err); }
@@ -91,7 +92,13 @@
       systolic: "8480-6",
       diastolic: "8462-4",
       hdl: "2085-9",
-      ldl: "13457-7"
+      ldl: "13457-7",
+      weight: "29463-7",
+      bmi: "39156-5",
+      wbc: "6690-2",
+      neutrophils: "751-8",
+      hemoglobin: "718-7",
+      platelets: "777-3"
     };
     var NOT_RECORDED = "Not recorded";
 
@@ -186,7 +193,7 @@
     }
 
     // REQUEST: one Observation search for the signed-in patient (client.patient.id),
-    // asking for the height, BP panel, systolic, diastolic, HDL and LDL LOINC codes.
+    // asking for every LOINC code listed in CODES.
     // READS: Observation.code, valueQuantity, component, effectiveDateTime, issued.
     // Student sees: the results table, an empty-state message, or a plain error.
     function loadResults(client) {
@@ -196,11 +203,10 @@
         showResultsError("We could not tell which patient is signed in.");
         return Promise.resolve();
       }
-      var codeList = [CODES.height, CODES.bpPanel, CODES.systolic, CODES.diastolic, CODES.hdl, CODES.ldl]
-        .map(function (c) { return LOINC + "|" + c; }).join(",");
+      var codeList = Object.keys(CODES).map(function (k) { return LOINC + "|" + CODES[k]; }).join(",");
       var url = "Observation?patient=" + encodeURIComponent(patientId)
         + "&code=" + encodeURIComponent(codeList)
-        + "&_sort=-date&_count=100";
+        + "&_sort=-date&_count=200";
       errorNode.hidden = true;
       return client.request(url, { flat: true }).then(function (resources) {
         var observations = (resources || []).filter(function (r) { return r && r.resourceType === "Observation"; });
@@ -221,8 +227,10 @@
       node.textContent = "Error: " + message;
     }
 
-    // Builds the four rows (Height, Blood pressure, HDL, LDL) from the search results.
-    // Student sees: the table, or the empty-state message if nothing matched.
+    // Builds the table in groups (Body measures, Blood counts, Blood pressure and cholesterol).
+    // REQUESTS nothing new: it reads the Observations already returned by loadResults.
+    // READS: valueQuantity (value, unit), component, effectiveDateTime or issued.
+    // Student sees: three labelled groups of rows, or the empty-state message if nothing matched.
     function showResults(observations) {
       document.getElementById("results-loading").hidden = true;
       if (!observations.length) {
@@ -230,16 +238,44 @@
         document.getElementById("results-table").hidden = true;
         return;
       }
-      var rows = [
-        { label: "Height", result: simpleResult(observations, CODES.height) },
-        { label: "Blood pressure", result: bloodPressureResult(observations) },
-        { label: "HDL", result: simpleResult(observations, CODES.hdl) },
-        { label: "LDL", result: simpleResult(observations, CODES.ldl) }
+      var groups = [
+        { title: "Body measures", rows: [
+          { label: "Height", result: simpleResult(observations, CODES.height) },
+          { label: "Weight", result: simpleResult(observations, CODES.weight) },
+          { label: "Body mass index (BMI)", result: simpleResult(observations, CODES.bmi) }
+        ]},
+        { title: "Blood counts", rows: [
+          { label: "White blood cells", result: simpleResult(observations, CODES.wbc) },
+          { label: "Neutrophils (absolute count)", result: simpleResult(observations, CODES.neutrophils) },
+          { label: "Hemoglobin", result: simpleResult(observations, CODES.hemoglobin) },
+          { label: "Platelets", result: simpleResult(observations, CODES.platelets) }
+        ]},
+        { title: "Blood pressure and cholesterol", rows: [
+          { label: "Blood pressure", result: bloodPressureResult(observations) },
+          { label: "HDL", result: simpleResult(observations, CODES.hdl) },
+          { label: "LDL", result: simpleResult(observations, CODES.ldl) }
+        ]}
       ];
       var body = document.getElementById("results-body");
       body.textContent = "";
-      rows.forEach(function (row) { body.appendChild(buildRow(row.label, row.result)); });
+      groups.forEach(function (group) {
+        body.appendChild(buildGroupRow(group.title));
+        group.rows.forEach(function (row) { body.appendChild(buildRow(row.label, row.result)); });
+      });
       document.getElementById("results-table").hidden = false;
+    }
+
+    // Adds a full-width heading row for a group of results.
+    // Student sees: a shaded group title such as "Blood counts" above its rows.
+    function buildGroupRow(title) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      th.colSpan = 3;
+      th.scope = "colgroup";
+      th.className = "group";
+      th.textContent = title;
+      tr.appendChild(th);
+      return tr;
     }
 
     // Adds one table row: label, value with unit, date.
