@@ -216,7 +216,7 @@ The export is de-identified by design, but it is not automatically anonymous. Ex
 
 1. Select **Create health link**.
 2. The browser encrypts the summary and uploads the encrypted file to the public SHL demo server at `api.vaxx.link`.
-3. Copy the link or scan the QR code. A SMART Health Link viewer such as the [TCP dev viewer](https://viewer.tcpdev.org/shlink.html#shlink:/) opens it right away. Nothing needs to be committed to the repository.
+3. Copy the full link or scan the QR code. Open it in a SMART Health Link viewer such as the [TCP dev viewer](https://viewer.tcpdev.org/). Select **Paste Link** and paste the entire link, including the long string after `#shlink:/`, or select **Use Your Camera** to scan the QR code. Do not open the viewer's bare address on its own, because that opens an empty link. Nothing needs to be committed to the repository.
 
 Each new link creates a new encrypted file and a new key. The decryption key is part of the link, so anyone who has the link can open the summary. The payload uses sandbox data only. Do not use it with real patient information.
 
@@ -250,6 +250,7 @@ Until that exists, describe this app as a patient-facing tracker with manual sha
 | Record sections are empty | The selected sandbox patient may have no matching resources. Try another sandbox patient. |
 | Entries disappear | Browser storage may be unavailable or cleared. Check the storage notice above the form. |
 | Health link does not open | Make sure the link was created after signing in and finished loading. If the page shows "Could not create a health link", the public demo server may be unavailable; try again later. |
+| Viewer shows "Unexpected end of JSON input" | The link is incomplete or is the viewer's bare address. Use the full link from **Create health link**, or scan the QR code. |
 | CSV opens with odd characters | Open it as UTF-8. The file includes a byte order mark for Excel. |
 
 ## References
