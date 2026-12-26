@@ -80,6 +80,8 @@ What works today: the app creates the encrypted payload, downloads `ips.txt`, ge
 | `index.html` | App home, OAuth redirect target, patient record, symptom tracker, and SMART Health Link. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
 | `launch/launch.html` | Optional patient picker. Opens the SMART patient browser so you can choose any sandbox patient, then calls `FHIR.oauth2.authorize()` with redirect `../index.html`. |
+| `prompts/observations-and-ui.md` | Student prompt for adding observation reads and a cleaner record page. Documentation only; the app does not load it. |
+| `File-Purpose.csv` | Spreadsheet listing files and their purposes. Documentation only; the app does not load it. |
 | `health.html` | Static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `.gitattributes` | Repository line-ending settings. |
