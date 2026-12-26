@@ -362,7 +362,7 @@
           <label for="share-link">Health link</label>
           <textarea id="share-link" readonly></textarea>
           <div id="qr-code" class="qr-box"></div>
-          <p>Scan this code, or copy the link. The link opens only after you commit the downloaded <code>ips.txt</code> next to <code>index.html</code> in the repository and push it. Each time you create a link, a new <code>ips.txt</code> is made, so commit the newest one.</p>
+          <p>Scan this code, or copy the link. The encrypted summary is hosted on the public SHL demo server, so the link opens right away. Sandbox data only.</p>
         </div>
       </section>
 
@@ -1520,23 +1520,40 @@
       return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     }
 
-    // Builds the SMART Health Link when the student presses "Create health link".
-    // REQUESTS nothing from any server. It encrypts the summary already loaded in this page,
-    // downloads it as ips.txt, and builds a link whose file address is ips.txt on this same site.
-    // READS: the Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization and Observation data
-    // already loaded above.
-    // Student sees: a downloaded ips.txt file, a link in a text box, and a QR code of that link.
+    // Builds the SMART Health Link when the user presses "Create health link".
+    // REQUESTS: creates a hosted file slot on the public SHL demo API (api.vaxx.link)
+    // and uploads the encrypted summary there. Only encrypted text leaves the browser.
+    // READS: the data already loaded in this page.
+    // Student sees: a link in a text box and a QR code that works right away.
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
       status.textContent = "Encrypting the summary…";
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
       var token = await encryptJwe(JSON.stringify(ipsBundle(data)), keyBytes);
-      downloadText("ips.txt", token);
 
-      var fileAddress = new URL("ips.txt", location.href);
-      fileAddress.search = "";
-      fileAddress.hash = "";
-      var payload = { url: fileAddress.href, flag: "U", key: base64url(keyBytes), label: "Patient summary" };
+      status.textContent = "Hosting the encrypted file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      var shl = await created.json();
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: {
+          "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken
+        },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: base64url(keyBytes),
+        label: "Patient summary"
+      };
       var viewer = "https://viewer.tcpdev.org/shlink.html#shlink:/" + base64url(JSON.stringify(payload));
 
       document.getElementById("share-result").hidden = false;
@@ -1547,15 +1564,15 @@
       if (qr) {
         holder.hidden = false;
         holder.appendChild(drawQr(qr, "QR code for the SMART Health Link"));
-        status.textContent = "Done. ips.txt was downloaded. Scan the code, or copy the link.";
+        status.textContent = "Done. Scan the code, or copy the link.";
       } else {
         holder.hidden = true;
-        status.textContent = "Done. ips.txt was downloaded. The link is too long for a QR code, so copy the link instead.";
+        status.textContent = "Done. The link is too long for a QR code, so copy the link instead.";
       }
     }
 
     // Encrypts text into a compact JWE (alg dir, enc A256GCM) using the browser's built-in crypto.
-    // Student sees: nothing directly; the result is the text saved in ips.txt.
+    // Student sees: nothing directly; the result is the encrypted text that is hosted for the health link.
     async function encryptJwe(text, keyBytes) {
       var header = base64url(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" }));
       var key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
