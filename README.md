@@ -19,6 +19,15 @@ The problem is the gap between visits: symptoms that occur at home are often not
 - App after sign-in: https://gingeranela.github.io/onco-symptom-app/
 - Repository: https://github.com/GingerAnela/onco-symptom-app
 
+**Changes from the starter app.** The starter app signs a patient in to the SMART sandbox and shows a basic record page. This version adds:
+
+- A PRO-CTCAE symptom tracker: 19 symptoms in 7 toxicity categories, each entry with a date, time, and 0–4 severity.
+- Last-7-day statistics, a 14-day daily average severity chart, and toxicity-category filters for the chart and entry history.
+- A de-identified CSV export that uses a random study ID.
+- Symptom entries included in the shared International Patient Summary, as Observation resources plus a patient-reported symptoms section.
+- Plain-language loading, error, and empty-result messages.
+- An optional patient picker at `launch/launch.html`.
+
 ### Requirement 2: FHIR data retrieval and use
 
 The app uses FHIR R4 reads only. After authorization, `index.html` calls `FHIR.oauth2.ready()`, reads the patient context, and calls `client.patient.read()` for the Patient resource. It then queries the FHIR server for the resources the patient authorized: Observations for selected laboratory and vital-sign LOINC codes, Conditions, AllergyIntolerances, MedicationRequests, and Immunizations. The record sections render those resources; the patient identity comes from the Patient resource.
@@ -42,6 +51,43 @@ This is a patient standalone launch, not an EHR launch. `launch.html` constructs
 In production, the app is registered with the organization that operates the authorization server for the FHIR endpoint named by `iss`. Registration binds the client ID to the exact redirect URI. This demo uses the sandbox public client `my_web_app`, so no client secret is stored in the repository.
 
 The app completes the SMART authorization-code flow. The browser is sent to the authorization server named by `iss`; after the user authorizes the request, the app returns to `index.html` with an authorization code and state. `FHIR.oauth2.ready()` completes the token exchange and supplies the authorized client and patient context. The app does not read from an open FHIR server or skip authorization.
+
+#### Launch type, `iss`, and discovery
+
+The app starts a patient standalone launch: the user opens `launch.html` directly rather than being launched from inside an EHR. Because no EHR supplies a server address or patient, `launch.html` builds the `iss` itself. The sandbox reads the encoded launch options in the `iss` path; the first option, `3`, tells it to show a patient sign-in. The patient is chosen at that sign-in, and the `launch/patient` scope asks the server to return that patient as launch context.
+
+The `fhir-client` library (version 3.0.1, loaded from jsDelivr) uses the `iss` to find the server's authorization and token endpoints. SMART servers publish these in a discovery document at `.well-known/smart-configuration` under the FHIR base URL, so the app does not hard-code them.
+
+#### Client ID
+
+The client ID `my_web_app` tells the authorization server which application is asking. It is public and identifies the app only. It is not a client secret, which proves identity and must stay private, and it is not an access token, which is issued after sign-in and grants access to data. This is a public browser app, so there is no secret to keep.
+
+#### Scopes
+
+| Scope | Meaning | Why the app needs it |
+| --- | --- | --- |
+| `launch/patient` | Ask the server to establish a patient as launch context | Standalone launch has no EHR to supply a patient |
+| `openid` and `fhirUser` | Sign-in identity and a reference to the signed-in user | Identify the person who signed in |
+| `patient/Patient.read` | Read the Patient resource for the context patient | Name, gender, birth date, and age |
+| `patient/Observation.read` | Read the patient's Observations | Laboratory and vital-sign results and blood count trends |
+| `patient/Condition.read` | Read the patient's Conditions | Problems list |
+| `patient/AllergyIntolerance.read` | Read the patient's allergy records | Allergies list |
+| `patient/MedicationRequest.read` | Read the patient's medication requests | Medications list |
+| `patient/Immunization.read` | Read the patient's immunizations | Immunizations list |
+
+All data scopes are read-only and limited to the one patient in context. The scopes granted can differ from the scopes requested: a server or the user can grant fewer, and the access token response lists what was actually granted. A resource whose scope was not granted cannot be read, so its section would be unavailable rather than empty.
+
+#### End-to-end flow
+
+1. The patient opens `launch.html`. It builds the `iss` and calls `FHIR.oauth2.authorize()`.
+2. The library finds the authorization endpoint from the server's discovery document and redirects the browser there, sending the client ID, scopes, redirect URI, and a state value.
+3. The patient signs in at the sandbox, chooses a patient, and approves the scopes.
+4. The server redirects the browser to `index.html` with an authorization code and the state.
+5. `FHIR.oauth2.ready()` runs on `index.html`. It checks the state, exchanges the code at the token endpoint for an access token, and stores the session in the browser.
+6. The token response includes the patient ID. `ready()` returns a client that already holds the token and patient context.
+7. `client.patient.read()` and the resource queries send the access token with each FHIR request, limited to the context patient.
+
+The redirect URI must match the registered value exactly. Otherwise the authorization server refuses to send the code back.
 
 ### Requirement 4: Accurate and understandable information
 
@@ -93,7 +139,8 @@ What works today: the app creates the encrypted payload, downloads `ips.txt`, ge
 2. `launch.html` builds the sandbox `iss` and sends the browser to the SMART sandbox authorization server.
 3. On the sandbox sign-in page, choose a test patient and approve the read-only scopes. No client secret or API key is required for this public client.
 4. The browser returns to `index.html`. The app exchanges the authorization code for a token, reads the patient context, and shows the record and symptom tracker.
-5. To test a health link, create one in the app, commit the downloaded `ips.txt` at the repository root, and open the link in a SMART Health Link viewer. See [SMART Health Link](#smart-health-link).
+5. A successful launch ends on **My oncology summary**, which shows the patient's name, gender, birth date, and age, followed by the Symptom tracker, Recent results, and the summary sections.
+6. To test a health link, create one in the app, commit the downloaded `ips.txt` at the repository root, and open the link in a SMART Health Link viewer. See [SMART Health Link](#smart-health-link).
 
 Use sandbox data only. Do not enter real patient information.
 
@@ -206,7 +253,7 @@ Until that exists, describe this app as a patient-facing tracker with manual sha
 ## References
 
 - [NCI PRO-CTCAE](https://healthcaredelivery.cancer.gov/pro-ctcae/) — patient-reported symptomatic adverse events and toxicity domains.
-- [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html) — OAuth 2.0 launch and scopes for SMART on FHIR apps.
+- [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html) — OAuth 2.0 launch and scopes for SMART apps.
 - [HL7 International Patient Summary](https://hl7.org/fhir/uv/ips/) — IPS content and FHIR representation.
 - [HL7 SMART Health Cards and Links](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) — SMART Health Link format.
 - [HL7 FHIR R4 Observation](https://hl7.org/fhir/R4/observation.html) — symptom observations in the shared summary.
