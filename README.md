@@ -35,8 +35,8 @@ This is a patient standalone launch, not an EHR launch. `launch.html` constructs
 | FHIR server base URL (`iss`) | A sandbox URL built from `https://launch.smarthealthit.org/v/r4/sim/` plus the encoded launch options |
 | Client ID | `my_web_app` |
 | Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read` |
-| Redirect URI | `index.html`, resolved by the SMART client to `https://gingeranela.github.io/onco-symptom-app/index.html` |
-| Authorization call | `FHIR.oauth2.authorize()` in `launch.html` |
+| Redirect URI | `index.html`, resolved by the SMART client to `https://gingeranela.github.io/onco-symptom-app/index.html`. The optional patient picker at `launch/launch.html` uses `../index.html`, which resolves to the same URL. |
+| Authorization call | `FHIR.oauth2.authorize()` in `launch.html` (and in `launch/launch.html` for the picker) |
 | Return and initialization | `FHIR.oauth2.ready()` in `index.html` |
 
 In production, the app is registered with the organization that operates the authorization server for the FHIR endpoint named by `iss`. Registration binds the client ID to the exact redirect URI. This demo uses the sandbox public client `my_web_app`, so no client secret is stored in the repository.
@@ -79,6 +79,7 @@ What works today: the app creates the encrypted payload, downloads `ips.txt`, ge
 | --- | --- |
 | `index.html` | App home, OAuth redirect target, patient record, symptom tracker, and SMART Health Link. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
+| `launch/launch.html` | Optional patient picker. Opens the SMART patient browser so you can choose any sandbox patient, then calls `FHIR.oauth2.authorize()` with redirect `../index.html`. |
 | `health.html` | Static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `.gitattributes` | Repository line-ending settings. |
@@ -99,6 +100,7 @@ Use sandbox data only. Do not enter real patient information.
 | App, after sign-in | https://gingeranela.github.io/onco-symptom-app/ |
 | Health check | https://gingeranela.github.io/onco-symptom-app/health.html |
 | Patient sign-in | https://gingeranela.github.io/onco-symptom-app/launch.html |
+| Patient picker (optional) | https://gingeranela.github.io/onco-symptom-app/launch/launch.html |
 
 ## Publish the app
 
@@ -117,7 +119,7 @@ For a fork, replace the owner and repository in the URLs. A repository named `<o
 launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read
 ```
 
-`clientId` is `my_web_app` and `redirectUri` is `index.html`. Sign-in logic lives only in `launch.html`; do not move it into `index.html`.
+`clientId` is `my_web_app` and `redirectUri` is `index.html`. Sign-in logic lives only in `launch.html` and `launch/launch.html`; do not move it into `index.html`.
 
 The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser from the resources it can read. The app uses FHIR R4 and performs reads only.
 
