@@ -1,0 +1,2 @@
+"File","Purpose"
+"launch/launch.html","Optional patient picker. Opens the SMART patient browser so you can choose any sandbox patient, then calls FHIR.oauth2.authorize() with redirect ../index.html."
