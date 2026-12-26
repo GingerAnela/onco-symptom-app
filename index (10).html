@@ -1,0 +1,1971 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My oncology summary | Oncology Symptom Tracker</title>
+  <meta name="description" content="A patient-facing SMART on FHIR app that summarizes an oncology record, tracks PRO-CTCAE symptoms, and creates a scannable SMART Health Link.">
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    :root {
+      --text: #2c2820;
+      --muted: #6d6558;
+      --line: #e6dcc8;
+      --line-strong: #d3c6ac;
+      --bg: #faf4e8;
+      --panel: #fffdf7;
+      --surface: #f2ead9;
+      --link: #2b6a4d;
+      --link-dark: #1e4f39;
+      --accent: #d99b2b;
+      --accent-soft: #fbefd2;
+      --sage-soft: #e9f0e5;
+      --sage-line: #d8e3ce;
+      --err-bg: #fbece8;
+      --err: #943a33;
+      --sev-0: #8b8173;
+      --sev-1: #5d8a4e;
+      --sev-2: #c08a1e;
+      --sev-3: #c26433;
+      --sev-4: #a33636;
+      --radius: 16px;
+      --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: 'Switzer', ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 340px at 12% -100px, rgba(217, 155, 43, 0.14), transparent 65%),
+        radial-gradient(760px 320px at 92% -40px, rgba(43, 106, 77, 0.10), transparent 62%);
+      background-repeat: no-repeat;
+      margin: 0;
+      padding: 1.5rem 1rem 3.5rem;
+    }
+    main { max-width: 46rem; margin: 0 auto; }
+    h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+    h1 { font-size: 2.1rem; line-height: 1.14; margin: 0 0 0.5rem; }
+    h2 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 0.4rem; }
+    h3 { font-size: 1.12rem; margin: 1.2rem 0 0.3rem; }
+    .eyebrow { font-family: 'Switzer', ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; font-weight: 600; color: var(--link); margin: 0 0 0.4rem; }
+    .subtitle { color: var(--muted); margin: 0 0 0.75rem; max-width: 38rem; }
+    section { margin-top: 2.25rem; scroll-margin-top: 1.5rem; }
+    p { margin: 0.5rem 0; }
+    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+    a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--link-dark); }
+    a:focus-visible, button:focus-visible, summary:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #2f7d6b;
+      outline-offset: 2px;
+    }
+    button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: 0.6rem 1.3rem; border: 1px solid var(--link); border-radius: 999px; background: var(--link); color: #ffffff; cursor: pointer; }
+    button:hover { background: var(--link-dark); border-color: var(--link-dark); }
+    button:disabled { background: #ece4d5; border-color: var(--line-strong); color: var(--muted); cursor: not-allowed; }
+    button.button-secondary { background: var(--panel); border-color: var(--line-strong); color: var(--link); }
+    button.button-secondary:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--link-dark); }
+    .link-button { background: none; border: 0; color: var(--link); text-decoration: underline; padding: 0.4rem 0.25rem; min-height: 2.75rem; font-weight: 500; }
+    .link-button:hover { background: none; color: var(--link-dark); }
+    .button-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.3rem; border-radius: 999px; background: var(--link); color: #ffffff; font-weight: 600; text-decoration: none; }
+    .button-link:hover { background: var(--link-dark); color: #ffffff; }
+    label { display: block; font-weight: 600; margin-top: 0.75rem; }
+    input[type="date"], input[type="time"], select, textarea { font: inherit; width: 100%; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 12px; padding: 0.45rem 0.65rem; background: #fffefb; color: var(--text); }
+    textarea { min-height: 6rem; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.04), 0 12px 28px rgba(74, 58, 28, 0.05); }
+    .intro-card { margin-top: 1.1rem; }
+    .hero { background: linear-gradient(140deg, #fffaf0 0%, #f4f7ec 55%, #f7efdc 100%); border: 1px solid var(--line); border-radius: 26px; padding: 2.1rem 1.9rem; box-shadow: 0 2px 4px rgba(74, 58, 28, 0.04), 0 18px 40px rgba(74, 58, 28, 0.07); }
+    .hero h1 { max-width: 24ch; text-wrap: balance; }
+    .hero p { max-width: 42rem; }
+    .hero-points { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; margin: 1.2rem 0 0; padding: 0; }
+    .hero-points li { background: rgba(255, 255, 255, 0.62); border: 1px solid var(--sage-line); border-radius: 12px; padding: 0.55rem 0.7rem; font-size: 0.86rem; line-height: 1.35; }
+    .hero-points li::before { content: ""; display: inline-block; width: 0.42rem; height: 0.42rem; border-radius: 50%; background: var(--accent); margin-right: 0.4rem; vertical-align: 0.05em; }
+    .page-nav { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 1rem 0 0.25rem; }
+    .page-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 0.95rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--link); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+    .page-nav a:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--link-dark); }
+    .identity-card { background: linear-gradient(140deg, #fffdf7 0%, #f5f8ef 100%); border-color: var(--sage-line); }
+    .patient-name { font-family: var(--font-display); font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin: 0 0 1rem; }
+    dl.identity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem 1rem; margin: 0; }
+    dl.identity dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+    dl.identity dd { margin: 0.15rem 0 0; font-weight: 500; overflow-wrap: anywhere; }
+    table { width: 100%; border-collapse: collapse; }
+    caption { text-align: left; color: var(--muted); padding-bottom: 0.5rem; }
+    th, td { text-align: left; vertical-align: top; padding: 0.65rem 0.7rem; border-top: 1px solid var(--line); }
+    thead th { border-top: 0; border-bottom: 2px solid var(--line-strong); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+    tbody tr:hover { background: #fdf8ec; }
+    tbody th { font-weight: 600; }
+    tbody th.group { background: var(--surface); border-top: 2px solid var(--line-strong); font-size: 1rem; }
+    .date { color: var(--muted); font-size: 0.9rem; }
+    .notice { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 0.8rem 1rem; margin: 0.75rem 0; color: var(--muted); }
+    .notice.error { background: var(--err-bg); border-color: #e0b4b0; color: var(--err); }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem; margin: 0.85rem 0; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0.8rem 0.85rem; display: flex; flex-direction: column; gap: 0.12rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.03); }
+    .stat:nth-child(odd) { background: #f4f8ef; border-color: var(--sage-line); }
+    .stat:nth-child(even) { background: #fdf6e4; border-color: #efe0bd; }
+    .stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+    .stat-value { font-family: var(--font-display); font-size: 1.65rem; font-weight: 600; line-height: 1.2; }
+    .stat-value--text { font-family: 'Switzer', ui-sans-serif, system-ui, sans-serif; font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+    .stat-note { font-size: 0.78rem; color: var(--muted); }
+    .today-line { margin: 0.25rem 0 1rem; color: var(--muted); font-size: 0.95rem; }
+    .today-line strong { color: var(--text); }
+    .tracker-form { margin-top: 0.75rem; background: linear-gradient(180deg, #fffdf8 0%, #fdf8ed 100%); }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .slider-field { margin-top: 1rem; }
+    .slider-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .slider-head label { margin: 0; }
+    .severity-readout { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--accent-soft); color: #6b4a12; }
+    .sev-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--sev-2); flex: none; }
+    input[type="range"] { width: 100%; margin: 0.6rem 0 0.2rem; min-height: 2.75rem; accent-color: var(--link); }
+    .ticks { display: flex; justify-content: space-between; gap: 0.25rem; font-size: 0.72rem; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
+    .chip { min-height: 2.75rem; padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font-size: 0.95rem; font-weight: 500; }
+    .chip:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .chip[aria-pressed="true"] { background: var(--link); border-color: var(--link); color: #ffffff; }
+    .chip[aria-pressed="true"]:hover { background: var(--link-dark); border-color: var(--link-dark); }
+    figure.symptom-chart { margin: 1.35rem 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.15rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.04), 0 12px 28px rgba(74, 58, 28, 0.04); }
+    figure.symptom-chart figcaption { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; margin-bottom: 0.55rem; }
+    figure.symptom-chart svg { display: block; width: 100%; height: auto; }
+    figure.symptom-chart details { margin-top: 0.35rem; }
+    figure.symptom-chart summary { cursor: pointer; color: var(--link); min-height: 2.75rem; display: flex; align-items: center; }
+    #symptom-chart-values { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--muted); }
+    .table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .table-scroll table { min-width: 34rem; }
+    .sev-badge { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 600; white-space: nowrap; }
+    .cat-note { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+    .fine { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    figure.trend { margin: 0 0 1.5rem; }
+    figure.trend figcaption { font-weight: 600; margin-bottom: 0.35rem; }
+    figure.trend svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+    figure.trend details { margin-top: 0.25rem; }
+    figure.trend summary { cursor: pointer; color: var(--link); padding: 0.4rem 0; }
+    .qr-box { display: inline-block; background: #ffffff; padding: 0.5rem; border: 1px solid var(--line); border-radius: 16px; margin-top: 0.75rem; }
+    .qr-box svg { display: block; width: 14rem; height: 14rem; max-width: 100%; }
+    @media (max-width: 36rem) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero { padding: 1.7rem 1.4rem; border-radius: 22px; }
+      .hero-points { grid-template-columns: 1fr; }
+      #symptom-table-wrap { border: 0; background: transparent; overflow: visible; }
+      #symptom-table { min-width: 0; }
+      #symptom-table thead { display: none; }
+      #symptom-table caption { display: block; width: 100%; }
+      #symptom-table, #symptom-table tbody, #symptom-table tr, #symptom-table td { display: block; width: 100%; }
+      #symptom-table tr { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem 0.85rem; margin-bottom: 0.55rem; }
+      #symptom-table tr:hover { background: var(--panel); }
+      #symptom-table td { border: 0; padding: 0.14rem 0; display: grid; grid-template-columns: 5.25rem 1fr; gap: 0.6rem; align-items: baseline; }
+      #symptom-table td::before { content: attr(data-label); color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+      #symptom-table td[data-label=""] { grid-template-columns: 1fr; padding-top: 0.35rem; }
+      #symptom-table td[data-label=""]::before { display: none; }
+      #symptom-table td[data-label=""] .link-button { justify-self: start; }
+      .cell-value { display: block; }
+    }
+    @media (max-width: 30rem) {
+      body { padding: 0.9rem 0.85rem 2.5rem; }
+      h1 { font-size: 1.9rem; }
+      .field-row { grid-template-columns: 1fr; }
+      th, td { padding: 0.5rem 0.55rem; }
+      dl.identity { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 0.75rem; }
+      .patient-name { font-size: 1.5rem; }
+      figure.symptom-chart { padding: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="signed-out" class="hero">
+      <p class="eyebrow">Oncology symptom tracker</p>
+      <h1>A calmer way to track how you feel</h1>
+      <p>Record symptoms between visits, see your results in one place, and share a clear summary with your care team.</p>
+      <p class="intro-card"><a class="button-link" href="./launch.html">Sign in to get started</a></p>
+      <ul class="hero-points">
+        <li>Log symptoms quickly</li>
+        <li>Results in one place</li>
+        <li>Share when you choose</li>
+      </ul>
+      <p class="date">New here? <a href="./health.html">Check the app connection</a></p>
+    </section>
+
+    <div id="record" hidden>
+      <h1>My oncology summary</h1>
+      <p class="subtitle">Your record, how you have been feeling, and a summary you can share.</p>
+      <nav id="page-nav" class="page-nav" aria-label="On this page" hidden>
+        <a href="#symptoms-section">Symptoms</a>
+        <a href="#results-section">Results</a>
+        <a href="#trends-section">Blood counts</a>
+        <a href="#summary-section">Summary</a>
+        <a href="#share-section">Share</a>
+      </nav>
+
+      <p id="loading" role="status" class="notice">Loading your record…</p>
+      <p id="error" role="alert" class="notice error" hidden></p>
+
+      <section id="identity-section" aria-labelledby="identity-heading" hidden>
+        <h2 id="identity-heading" class="sr-only">Patient</h2>
+        <div class="card identity-card">
+          <p class="eyebrow">Welcome back</p>
+          <p class="patient-name" id="id-name"></p>
+          <dl class="identity">
+            <div><dt>Gender</dt><dd id="id-gender"></dd></div>
+            <div><dt>Birth date</dt><dd id="id-birth"></dd></div>
+            <div><dt>Age</dt><dd id="id-age"></dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="symptoms-section" aria-labelledby="symptoms-heading" hidden>
+        <h2 id="symptoms-heading">Symptom tracker</h2>
+        <p class="date">Record how you feel between visits. Entries update this summary right away and stay in this browser on this device.</p>
+
+        <div class="stat-grid" aria-label="Symptom summary for the last 7 days">
+          <div class="stat">
+            <span class="stat-label">Entries</span>
+            <span class="stat-value" id="stat-count">0</span>
+            <span class="stat-note" id="stat-count-note">Last 7 days</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Average severity</span>
+            <span class="stat-value" id="stat-avg">—</span>
+            <span class="stat-note" id="stat-avg-note">PRO-CTCAE 0–4</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Most reported</span>
+            <span class="stat-value stat-value--text" id="stat-top">—</span>
+            <span class="stat-note" id="stat-top-note">No entries yet</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Highest</span>
+            <span class="stat-value" id="stat-peak">—</span>
+            <span class="stat-note" id="stat-peak-note">Last 7 days</span>
+          </div>
+        </div>
+        <p class="today-line" id="today-summary">No entries today yet.</p>
+
+        <form id="symptom-form" class="card tracker-form" novalidate>
+          <h3>Add a symptom</h3>
+          <p class="date" id="symptom-storage-note">Saved only in this browser on this device.</p>
+
+          <div class="field-row">
+            <div>
+              <label for="symptom-date">Date</label>
+              <input type="date" id="symptom-date" required>
+            </div>
+            <div>
+              <label for="symptom-time">Time</label>
+              <input type="time" id="symptom-time" required>
+            </div>
+          </div>
+
+          <label for="symptom-name">Symptom</label>
+          <select id="symptom-name" required>
+            <option value="">Choose a symptom</option>
+          </select>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="symptom-severity">Severity</label>
+              <span class="severity-readout"><span class="sev-dot" id="severity-dot" aria-hidden="true"></span><output id="severity-output" for="symptom-severity">2 · Moderate</output></span>
+            </div>
+            <input type="range" id="symptom-severity" min="0" max="4" step="1" value="2">
+            <div class="ticks" aria-hidden="true">
+              <span>None</span><span>Mild</span><span>Moderate</span><span>Severe</span><span>Very severe</span>
+            </div>
+          </div>
+
+          <p id="symptom-error" class="notice error" role="alert" hidden></p>
+          <p><button type="submit" id="symptom-save">Save symptom</button> <span id="symptom-status" role="status" class="date"></span></p>
+        </form>
+
+        <div class="filter-block" style="margin-top:1.5rem">
+          <span id="category-label" class="date">Filter by toxicity category</span>
+          <div class="chips" id="category-chips" role="group" aria-labelledby="category-label"></div>
+        </div>
+
+        <figure class="symptom-chart">
+          <figcaption id="symptom-chart-caption">Daily average severity · last 14 days</figcaption>
+          <div id="symptom-chart"></div>
+          <details>
+            <summary>Show daily values</summary>
+            <ul id="symptom-chart-values"></ul>
+          </details>
+        </figure>
+
+        <h3>Entry history</h3>
+        <p id="symptom-empty" class="notice" hidden>No symptoms logged yet. Add your first entry above.</p>
+        <div class="table-scroll" id="symptom-table-wrap">
+          <table id="symptom-table">
+            <caption id="symptom-table-caption">Most recent first</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Time</th>
+                <th scope="col">Symptom</th>
+                <th scope="col">Severity</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="symptom-body"></tbody>
+          </table>
+        </div>
+        <h3>Share for research or care</h3>
+        <p class="date" id="export-note">Download one row per symptom entry as a CSV file for research or your care team. The file uses a random study ID instead of your name, birth date, or medical record number.</p>
+        <p><button type="button" id="export-symptoms" class="button-secondary" disabled>Download symptom data (CSV)</button> <span id="export-status" role="status" class="date"></span></p>
+        <p class="fine">The CSV downloads to this device. Nothing is uploaded automatically. To share your symptoms with a provider, use the encrypted SMART Health Link at the bottom of this page.</p>
+
+        <p class="fine">Severity uses the <a href="https://healthcaredelivery.cancer.gov/pro-ctcae/" target="_blank" rel="noopener noreferrer">NCI PRO-CTCAE</a> 0–4 scale (0 none, 1 mild, 2 moderate, 3 severe, 4 very severe). Categories follow the PRO-CTCAE toxicity domains. This tracker supports your care team; it does not replace their advice.</p>
+      </section>
+
+      <section id="results-section" aria-labelledby="results-heading" hidden>
+        <h2 id="results-heading">Recent results</h2>
+        <p id="results-loading" role="status" class="notice">Loading your results…</p>
+        <p id="results-error" role="alert" class="notice error" hidden></p>
+        <p id="results-empty" class="notice" hidden>The sandbox patient has no matching observations.</p>
+        <table id="results-table" hidden>
+          <caption>Most recent value for each result</caption>
+          <thead>
+            <tr><th scope="col">Result</th><th scope="col">Value</th><th scope="col">Date</th></tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </section>
+
+      <section id="trends-section" aria-labelledby="trends-heading" hidden>
+        <h2 id="trends-heading">Blood count trends</h2>
+        <p class="date">Up to your last 10 results for each blood count, oldest on the left and newest on the right. Ask your care team what your numbers mean for you.</p>
+        <div id="trends"></div>
+      </section>
+
+      <section id="summary-section" aria-labelledby="summary-heading" hidden>
+        <h2 id="summary-heading">International Patient Summary</h2>
+        <h3>Problems</h3>
+        <ul id="problems"></ul>
+        <h3>Allergies</h3>
+        <ul id="allergies"></ul>
+        <h3>Medications</h3>
+        <ul id="medications"></ul>
+        <h3>Immunizations</h3>
+        <ul id="immunizations"></ul>
+      </section>
+
+      <section id="share-section" aria-labelledby="share-heading" hidden>
+        <h2 id="share-heading">SMART Health Link</h2>
+        <p>Creates an encrypted copy of this summary, including your symptom entries, and a SMART Health Link that points to it. Share the link or QR code with your care team. Sandbox data only.</p>
+        <p><button id="share" type="button" disabled>Create health link</button></p>
+        <p id="share-status" role="status" class="date"></p>
+        <div id="share-result" hidden>
+          <label for="share-link">Health link</label>
+          <textarea id="share-link" readonly></textarea>
+          <div id="qr-code" class="qr-box"></div>
+          <p>Scan this code, or copy the link. The encrypted summary is hosted on the public SHL demo server, so the link opens right away. Sandbox data only.</p>
+        </div>
+      </section>
+
+      <p><a href="./" id="sign-out">Sign out</a></p>
+    </div>
+  </main>
+
+  <script>
+    var LOINC = "http://loinc.org";
+    var CODES = {
+      height: "8302-2",
+      bpPanel: "85354-9",
+      systolic: "8480-6",
+      diastolic: "8462-4",
+      hdl: "2085-9",
+      ldl: "13457-7",
+      weight: "29463-7",
+      bmi: "39156-5",
+      wbc: "6690-2",
+      neutrophils: "751-8",
+      hemoglobin: "718-7",
+      platelets: "777-3"
+    };
+    var NOT_RECORDED = "Not recorded";
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    var summary = { patient: null, problems: null, allergies: null, medications: null, immunizations: null, results: null, symptoms: [] };
+
+    var params = new URLSearchParams(location.search);
+    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+
+    // Same sign-in flow as before: ready() gives the authorized client,
+    // then client.patient.read() loads the signed-in patient.
+    FHIR.oauth2.ready()
+      .then(function (client) {
+        showRecordShell();
+        return client.patient.read().then(function (patient) {
+          summary.patient = patient;
+          showIdentity(patient);
+          initSymptomTracker(patient, client.patient && client.patient.id);
+          return Promise.all([loadResults(client), loadSections(client)]).then(enableShare);
+        }, function (error) {
+          showPageError("We could not load your patient information. " + plainError(error));
+        });
+      })
+      .catch(function (error) {
+        if (cameBackFromAuth) {
+          showRecordShell();
+          showPageError("Sign-in did not finish. " + plainError(error));
+        }
+      });
+
+    document.getElementById("sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      sessionStorage.clear();
+      location.href = "./";
+    });
+
+    document.getElementById("share").addEventListener("click", function () {
+      var button = document.getElementById("share");
+      button.disabled = true;
+      createHealthLink(summary).catch(function (error) {
+        document.getElementById("share-status").textContent = "We could not create the health link. " + plainError(error);
+      }).then(function () { button.disabled = false; });
+    });
+
+    // Hides the signed-out links and shows the record area with "Loading".
+    // Student sees: the page title and a loading message.
+    function showRecordShell() {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("record").hidden = false;
+    }
+
+    // Shows a plain-language error at the top of the page and removes the loading message.
+    // Student sees: a red-bordered message that also starts with the word "Error".
+    function showPageError(message) {
+      document.getElementById("loading").hidden = true;
+      var node = document.getElementById("error");
+      node.hidden = false;
+      node.textContent = "Error: " + message;
+    }
+
+    // Turns any error into one short sentence without technical jargon.
+    function plainError(error) {
+      var text = (error && error.message) || "";
+      return text ? "Details: " + text : "Please try signing in again.";
+    }
+
+    // Reads Patient.name, gender, birthDate (already loaded by patient.read()).
+    // Student sees: name, gender, birth date and age, before any results, and the other sections appear below.
+    function showIdentity(patient) {
+      document.getElementById("loading").hidden = true;
+      document.getElementById("identity-section").hidden = false;
+      document.getElementById("page-nav").hidden = false;
+      document.getElementById("symptoms-section").hidden = false;
+      document.getElementById("results-section").hidden = false;
+      document.getElementById("summary-section").hidden = false;
+      document.getElementById("share-section").hidden = false;
+      document.getElementById("id-name").textContent = formatName(patient);
+      document.getElementById("id-gender").textContent = patient.gender || NOT_RECORDED;
+      document.getElementById("id-birth").textContent = patient.birthDate || NOT_RECORDED;
+      document.getElementById("id-age").textContent = formatAge(patient.birthDate);
+    }
+
+    // Reads Patient.name, which is a list. Prefers the "official" name, then the first one.
+    // Never assumes given or family exists.
+    // Student sees: a full name, or "Not recorded".
+    function formatName(patient) {
+      var names = Array.isArray(patient && patient.name) ? patient.name : [];
+      var name = names.filter(function (n) { return n && n.use === "official"; })[0] || names[0];
+      if (!name) return NOT_RECORDED;
+      if (name.text) return name.text;
+      var given = Array.isArray(name.given) ? name.given.join(" ") : "";
+      var family = typeof name.family === "string" ? name.family : "";
+      return (given + " " + family).trim() || NOT_RECORDED;
+    }
+
+    // Reads Patient.birthDate (YYYY, YYYY-MM or YYYY-MM-DD) and works out age today.
+    // Student sees: "42 years", or "Not recorded".
+    function formatAge(birthDate) {
+      if (!birthDate) return NOT_RECORDED;
+      var parts = birthDate.split("-");
+      var year = Number(parts[0]);
+      if (!year) return NOT_RECORDED;
+      var month = Number(parts[1] || 1) - 1;
+      var day = Number(parts[2] || 1);
+      var today = new Date();
+      var age = today.getFullYear() - year;
+      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
+      return age < 0 ? NOT_RECORDED : age + " years";
+    }
+
+    // REQUEST: one Observation search for the signed-in patient (client.patient.id),
+    // asking for every LOINC code listed in CODES.
+    // READS: Observation.code, valueQuantity, component, effectiveDateTime, issued.
+    // Student sees: the results table, an empty-state message, or a plain error.
+    function loadResults(client) {
+      var patientId = client.patient && client.patient.id;
+      var errorNode = document.getElementById("results-error");
+      if (!patientId) {
+        showResultsError("We could not tell which patient is signed in.");
+        return Promise.resolve();
+      }
+      var codeList = Object.keys(CODES).map(function (k) { return LOINC + "|" + CODES[k]; }).join(",");
+      var url = "Observation?patient=" + encodeURIComponent(patientId)
+        + "&code=" + encodeURIComponent(codeList)
+        + "&_sort=-date&_count=200";
+      errorNode.hidden = true;
+      return client.request(url, { flat: true }).then(function (resources) {
+        var observations = (resources || []).filter(function (r) { return r && r.resourceType === "Observation"; });
+        summary.results = observations;
+        showResults(observations);
+      }, function (error) {
+        showResultsError("We could not load your results right now. Your information above is still correct. " + plainError(error));
+      });
+    }
+
+    // REQUEST: one search each for Condition, AllergyIntolerance, MedicationRequest and Immunization
+    // for the signed-in patient (client.patient.id). These fill the International Patient Summary.
+    // READS: Condition.code, AllergyIntolerance.code, MedicationRequest.medication, Immunization.vaccineCode.
+    // Student sees: four short lists (Problems, Allergies, Medications, Immunizations),
+    // "None recorded" for an empty list, or "Could not load this section" if a search fails.
+    function loadSections(client) {
+      var id = client.patient && client.patient.id;
+      return Promise.all([
+        searchType(client, "Condition", id),
+        searchType(client, "AllergyIntolerance", id),
+        searchType(client, "MedicationRequest", id),
+        searchType(client, "Immunization", id)
+      ]).then(function (rows) {
+        summary.problems = rows[0];
+        summary.allergies = rows[1];
+        summary.medications = rows[2];
+        summary.immunizations = rows[3];
+        fillList("problems", rows[0], function (item) { return codeText(item.code); });
+        fillList("allergies", rows[1], function (item) { return codeText(item.code); });
+        fillList("medications", rows[2], medicationName);
+        fillList("immunizations", rows[3], function (item) { return codeText(item.vaccineCode); });
+      });
+    }
+
+    // Searches one resource type for this patient. Returns a list, or null if the search failed.
+    function searchType(client, type, patientId) {
+      if (!patientId) return Promise.resolve(null);
+      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=50", { flat: true })
+        .then(function (resources) { return (resources || []).filter(function (r) { return r && r.resourceType === type; }); })
+        .catch(function () { return null; });
+    }
+
+    // Writes one list of plain-text lines into the page.
+    // Student sees: one bullet per item, "None recorded", or "Could not load this section".
+    function fillList(id, items, label) {
+      var list = document.getElementById(id);
+      list.textContent = "";
+      if (items === null) {
+        var failed = document.createElement("li");
+        failed.textContent = "Could not load this section";
+        list.appendChild(failed);
+        return;
+      }
+      if (!items.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "None recorded";
+        list.appendChild(empty);
+        return;
+      }
+      items.forEach(function (item) {
+        var li = document.createElement("li");
+        li.textContent = label(item) || "Unnamed";
+        list.appendChild(li);
+      });
+    }
+
+    // Turns on the "Create health link" button once the page has finished loading the record.
+    // Student sees: the button changes from greyed out to ready.
+    function enableShare() {
+      if (summary.patient) document.getElementById("share").disabled = false;
+    }
+
+    // Shows a plain-language error inside the results section only.
+    // Student sees: an error message under "Recent results"; identity stays visible.
+    function showResultsError(message) {
+      document.getElementById("results-loading").hidden = true;
+      document.getElementById("results-table").hidden = true;
+      document.getElementById("results-empty").hidden = true;
+      document.getElementById("trends-section").hidden = true;
+      var node = document.getElementById("results-error");
+      node.hidden = false;
+      node.textContent = "Error: " + message;
+    }
+
+    // Builds the table in groups (Body measures, Blood counts, Blood pressure and cholesterol).
+    // REQUESTS nothing new: it reads the Observations already returned by loadResults.
+    // READS: valueQuantity (value, unit), component, effectiveDateTime or issued.
+    // Student sees: three labelled groups of rows, then the blood count trends,
+    // or the empty-state message if nothing matched.
+    function showResults(observations) {
+      document.getElementById("results-loading").hidden = true;
+      if (!observations.length) {
+        document.getElementById("results-empty").hidden = false;
+        document.getElementById("results-table").hidden = true;
+        document.getElementById("trends-section").hidden = true;
+        return;
+      }
+      var groups = [
+        { title: "Body measures", rows: [
+          { label: "Height", result: simpleResult(observations, CODES.height) },
+          { label: "Weight", result: simpleResult(observations, CODES.weight) },
+          { label: "Body mass index (BMI)", result: simpleResult(observations, CODES.bmi) }
+        ]},
+        { title: "Blood counts", rows: [
+          { label: "White blood cells", result: simpleResult(observations, CODES.wbc) },
+          { label: "Neutrophils (absolute count)", result: simpleResult(observations, CODES.neutrophils) },
+          { label: "Hemoglobin", result: simpleResult(observations, CODES.hemoglobin) },
+          { label: "Platelets", result: simpleResult(observations, CODES.platelets) }
+        ]},
+        { title: "Blood pressure and cholesterol", rows: [
+          { label: "Blood pressure", result: bloodPressureResult(observations) },
+          { label: "HDL", result: simpleResult(observations, CODES.hdl) },
+          { label: "LDL", result: simpleResult(observations, CODES.ldl) }
+        ]}
+      ];
+      var body = document.getElementById("results-body");
+      body.textContent = "";
+      groups.forEach(function (group) {
+        body.appendChild(buildGroupRow(group.title));
+        group.rows.forEach(function (row) { body.appendChild(buildRow(row.label, row.result)); });
+      });
+      document.getElementById("results-table").hidden = false;
+      showTrends(observations);
+    }
+
+    // Adds a full-width heading row for a group of results.
+    // Student sees: a shaded group title such as "Blood counts" above its rows.
+    function buildGroupRow(title) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      th.colSpan = 3;
+      th.scope = "colgroup";
+      th.className = "group";
+      th.textContent = title;
+      tr.appendChild(th);
+      return tr;
+    }
+
+    // Adds one table row: label, value with unit, date.
+    // Student sees: e.g. "HDL | 52 mg/dL | 2024-03-01", or "Not recorded".
+    function buildRow(label, result) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = label;
+      var value = document.createElement("td");
+      value.textContent = (result && result.text) || NOT_RECORDED;
+      var date = document.createElement("td");
+      date.className = "date";
+      date.textContent = (result && result.date) || "";
+      tr.appendChild(th);
+      tr.appendChild(value);
+      tr.appendChild(date);
+      return tr;
+    }
+
+    // Fills the "Blood count trends" section with one chart per blood count.
+    // REQUESTS nothing new: it reuses the Observations already returned by loadResults.
+    // READS: valueQuantity (value, unit) and effectiveDateTime or issued for every matching result.
+    // Student sees: four small line charts (white blood cells, neutrophils, hemoglobin, platelets),
+    // each with a "Show values" list, or a plain note when there are fewer than two dated results.
+    function showTrends(observations) {
+      var host = document.getElementById("trends");
+      host.textContent = "";
+      var counts = [
+        { label: "White blood cells", code: CODES.wbc },
+        { label: "Neutrophils (absolute count)", code: CODES.neutrophils },
+        { label: "Hemoglobin", code: CODES.hemoglobin },
+        { label: "Platelets", code: CODES.platelets }
+      ];
+      var anyData = false;
+      counts.forEach(function (item) {
+        var points = trendPoints(observations, item.code);
+        if (points.length) anyData = true;
+        host.appendChild(buildTrendCard(item.label, points));
+      });
+      document.getElementById("trends-section").hidden = !anyData;
+    }
+
+    // Collects up to the last 10 results for one LOINC code that have a number and a date.
+    // READS: valueQuantity.value, valueQuantity.unit, effectiveDateTime (or issued).
+    // Student sees: nothing directly; these points feed the chart and the values list.
+    function trendPoints(observations, code) {
+      return observations
+        .filter(function (o) { return hasCode(o.code, code) && validQuantity(o.valueQuantity) && Date.parse(rawDate(o)); })
+        .map(function (o) {
+          return {
+            time: Date.parse(rawDate(o)),
+            date: resultDate(o),
+            value: Number(o.valueQuantity.value),
+            unit: o.valueQuantity.unit || o.valueQuantity.code || ""
+          };
+        })
+        .sort(function (a, b) { return a.time - b.time; })
+        .slice(-10);
+    }
+
+    // Formats one point as number and unit together, e.g. "6.2 10*3/uL".
+    function pointText(point) {
+      return point.value + (point.unit ? " " + point.unit : "");
+    }
+
+    // Creates one SVG element with the given attributes.
+    function svgEl(name, attrs) {
+      var node = document.createElementNS(SVG_NS, name);
+      Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+      return node;
+    }
+
+    // Builds one chart card: a title, a line chart drawn with plain SVG, and a values list.
+    // Student sees: the oldest and newest value and date printed on the chart, a line joining
+    // the results, and a "Show values" list with every date and value as text.
+    function buildTrendCard(label, points) {
+      var figure = document.createElement("figure");
+      figure.className = "trend";
+      var caption = document.createElement("figcaption");
+      caption.textContent = label;
+      figure.appendChild(caption);
+
+      if (points.length < 2) {
+        var note = document.createElement("p");
+        note.className = "date";
+        note.textContent = points.length
+          ? "Only one result so far (" + pointText(points[0]) + " on " + points[0].date + "), so there is no trend yet."
+          : "No dated results to chart.";
+        figure.appendChild(note);
+        return figure;
+      }
+
+      var W = 320, H = 150, L = 12, R = 12, T = 28, B = 30;
+      var first = points[0], last = points[points.length - 1];
+      var span = (last.time - first.time) || 1;
+      var vmin = Math.min.apply(null, points.map(function (p) { return p.value; }));
+      var vmax = Math.max.apply(null, points.map(function (p) { return p.value; }));
+      if (vmin === vmax) { vmin -= 1; vmax += 1; }
+      else { var pad = (vmax - vmin) * 0.1; vmin -= pad; vmax += pad; }
+      function xOf(p) { return L + ((p.time - first.time) / span) * (W - L - R); }
+      function yOf(p) { return T + ((vmax - p.value) / (vmax - vmin)) * (H - T - B); }
+
+      var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
+      svg.setAttribute("aria-label", label + ": " + points.length + " results from " + first.date + " to " + last.date
+        + ", from " + pointText(first) + " to " + pointText(last) + ".");
+      svg.appendChild(svgEl("line", { x1: L, y1: H - B, x2: W - R, y2: H - B, stroke: "#4a4a4a", "stroke-width": 1 }));
+      svg.appendChild(svgEl("polyline", {
+        points: points.map(function (p) { return xOf(p).toFixed(1) + "," + yOf(p).toFixed(1); }).join(" "),
+        fill: "none", stroke: "#0b5cab", "stroke-width": 2
+      }));
+      points.forEach(function (p, i) {
+        var isLast = i === points.length - 1;
+        svg.appendChild(svgEl("circle", { cx: xOf(p).toFixed(1), cy: yOf(p).toFixed(1), r: isLast ? 5 : 3.5, fill: "#0b5cab", stroke: "#ffffff", "stroke-width": 1 }));
+      });
+
+      function addText(text, x, y, anchor, weight) {
+        var t = svgEl("text", { x: x, y: y, "text-anchor": anchor, "font-size": 12, "font-weight": weight || "400", fill: "#1b1b1b" });
+        t.textContent = text;
+        svg.appendChild(t);
+      }
+      addText(pointText(first), L, Math.max(13, yOf(first) - 9), "start");
+      addText(pointText(last), W - R, Math.max(13, yOf(last) - 9), "end", "700");
+      addText(first.date, L, H - 10, "start");
+      addText(last.date, W - R, H - 10, "end");
+      figure.appendChild(svg);
+
+      var details = document.createElement("details");
+      var summaryEl = document.createElement("summary");
+      summaryEl.textContent = "Show values";
+      details.appendChild(summaryEl);
+      var table = document.createElement("table");
+      var head = document.createElement("thead");
+      head.innerHTML = "<tr><th scope=\"col\">Date</th><th scope=\"col\">Value</th></tr>";
+      table.appendChild(head);
+      var tbody = document.createElement("tbody");
+      points.slice().reverse().forEach(function (p) {
+        var tr = document.createElement("tr");
+        var d = document.createElement("td");
+        d.textContent = p.date;
+        var v = document.createElement("td");
+        v.textContent = pointText(p);
+        tr.appendChild(d);
+        tr.appendChild(v);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      details.appendChild(table);
+      figure.appendChild(details);
+      return figure;
+    }
+
+    // Finds the newest Observation whose code is the given LOINC code and reads valueQuantity.
+    // Student sees: number and unit together (e.g. "170 cm") with the result date.
+    function simpleResult(observations, code) {
+      var match = newestFirst(observations.filter(function (o) { return hasCode(o.code, code); }))[0];
+      if (!match) return null;
+      var quantity = quantityText(match.valueQuantity);
+      return { text: quantity, date: resultDate(match) };
+    }
+
+    // Blood pressure: prefers the newest 85354-9 panel and reads systolic 8480-6 and
+    // diastolic 8462-4 from Observation.component. If there is no usable panel, uses the
+    // newest separate systolic and diastolic observations.
+    // Student sees: "120/80 mmHg" with the date, or "Not recorded" if either number is missing.
+    function bloodPressureResult(observations) {
+      var panels = newestFirst(observations.filter(function (o) { return hasCode(o.code, CODES.bpPanel); }));
+      var panel = panels[0];
+      var sys = null, dia = null, date = "";
+      if (panel) {
+        sys = componentQuantity(panel, CODES.systolic);
+        dia = componentQuantity(panel, CODES.diastolic);
+        date = resultDate(panel);
+      }
+      if (!sys || !dia) {
+        var s = newestFirst(observations.filter(function (o) { return hasCode(o.code, CODES.systolic); }))[0];
+        var d = newestFirst(observations.filter(function (o) { return hasCode(o.code, CODES.diastolic); }))[0];
+        if (!sys && s) sys = validQuantity(s.valueQuantity);
+        if (!dia && d) dia = validQuantity(d.valueQuantity);
+        if (!date) date = resultDate(s) || resultDate(d);
+      }
+      if (!panel && !sys && !dia) return null;
+      if (!sys || !dia) return { text: NOT_RECORDED, date: date };
+      var unit = sys.unit || dia.unit || "";
+      return { text: sys.value + "/" + dia.value + (unit ? " " + unit : ""), date: date };
+    }
+
+    // Reads one Observation.component[] entry by LOINC code and returns its valueQuantity.
+    function componentQuantity(observation, code) {
+      var parts = Array.isArray(observation.component) ? observation.component : [];
+      var part = parts.filter(function (c) { return c && hasCode(c.code, code); })[0];
+      return part ? validQuantity(part.valueQuantity) : null;
+    }
+
+    // True when a CodeableConcept has a LOINC coding with this code.
+    function hasCode(codeable, code) {
+      var codings = (codeable && Array.isArray(codeable.coding)) ? codeable.coding : [];
+      return codings.some(function (c) { return c && c.code === code && (!c.system || c.system === LOINC); });
+    }
+
+    // Returns the quantity only if it has a numeric value; otherwise null.
+    function validQuantity(q) {
+      return q && q.value != null && q.value !== "" && !isNaN(Number(q.value)) ? q : null;
+    }
+
+    // Reads valueQuantity.value and .unit. Student sees "52 mg/dL", or null if no number.
+    function quantityText(q) {
+      var valid = validQuantity(q);
+      if (!valid) return null;
+      return valid.value + (valid.unit || valid.code ? " " + (valid.unit || valid.code) : "");
+    }
+
+    // Reads effectiveDateTime (or effectivePeriod.start, then issued) as a sortable string.
+    function rawDate(o) {
+      if (!o) return "";
+      return o.effectiveDateTime || (o.effectivePeriod && o.effectivePeriod.start) || o.issued || "";
+    }
+
+    // Shows just the date part (YYYY-MM-DD). Student sees e.g. "2024-03-01", or nothing.
+    function resultDate(o) {
+      var raw = rawDate(o);
+      return raw ? raw.slice(0, 10) : "";
+    }
+
+    // Sorts newest first by effectiveDateTime or issued. Items with no date go last.
+    function newestFirst(list) {
+      return list.slice().sort(function (a, b) {
+        var da = Date.parse(rawDate(a)) || 0;
+        var db = Date.parse(rawDate(b)) || 0;
+        return db - da;
+      });
+    }
+
+    // Reads a CodeableConcept's text, then its first coding display or code.
+    // Student sees: a readable name such as "Hypertension", or nothing if the field is empty.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // Reads MedicationRequest.medicationCodeableConcept or medicationReference.display.
+    // Student sees: the medicine name, or "Medication".
+    function medicationName(resource) {
+      return codeText(resource.medicationCodeableConcept)
+        || (resource.medicationReference && resource.medicationReference.display)
+        || "Medication";
+    }
+
+    // ---------------------------------------------------------------------
+    // Symptom tracker
+    // Symptoms are stored in this browser only, keyed by the signed-in
+    // patient id. Nothing is sent to a server and no FHIR resource is written.
+    // ---------------------------------------------------------------------
+    var SYMPTOM_KEY_PREFIX = "onco-symptom-entries:";
+    var SEVERITY_LABELS = ["None", "Mild", "Moderate", "Severe", "Very severe"];
+    var SEVERITY_COLORS = ["#8b877e", "#5d8a4e", "#b08116", "#c26433", "#a33636"];
+
+    var SYMPTOM_CATEGORIES = [
+      { id: "gi", name: "Gastrointestinal", color: "#b85c38" },
+      { id: "constitutional", name: "Constitutional", color: "#a97f16" },
+      { id: "skin", name: "Skin", color: "#ad5670" },
+      { id: "neuro", name: "Neurologic", color: "#56618c" },
+      { id: "pain", name: "Pain", color: "#86557f" },
+      { id: "resp", name: "Respiratory", color: "#2f7576" },
+      { id: "psych", name: "Psychological", color: "#6f7a3e" }
+    ];
+
+    var SYMPTOMS = [
+      { id: "nausea", name: "Nausea", category: "gi" },
+      { id: "vomiting", name: "Vomiting", category: "gi" },
+      { id: "diarrhea", name: "Diarrhea", category: "gi" },
+      { id: "constipation", name: "Constipation", category: "gi" },
+      { id: "appetite", name: "Decreased appetite", category: "gi" },
+      { id: "fatigue", name: "Fatigue", category: "constitutional" },
+      { id: "fever", name: "Fever", category: "constitutional" },
+      { id: "rash", name: "Rash", category: "skin" },
+      { id: "dry-skin", name: "Dry skin", category: "skin" },
+      { id: "hand-foot", name: "Hand-foot syndrome", category: "skin" },
+      { id: "neuropathy", name: "Numbness or tingling", category: "neuro" },
+      { id: "dizziness", name: "Dizziness", category: "neuro" },
+      { id: "pain", name: "Generalized pain", category: "pain" },
+      { id: "headache", name: "Headache", category: "pain" },
+      { id: "dyspnea", name: "Shortness of breath", category: "resp" },
+      { id: "cough", name: "Cough", category: "resp" },
+      { id: "anxiety", name: "Anxiety", category: "psych" },
+      { id: "insomnia", name: "Insomnia", category: "psych" },
+      { id: "low-mood", name: "Low mood", category: "psych" }
+    ];
+
+    var symptomEntries = [];
+    var symptomCategory = "all";
+    var symptomPatientId = null;
+    var symptomStorageOK = true;
+    var symptomTrackerReady = false;
+    var symptomChartDays = 14;
+
+    // Starts the tracker once the patient record is available.
+    function initSymptomTracker(patient, fallbackId) {
+      if (symptomTrackerReady) return;
+      symptomTrackerReady = true;
+      symptomPatientId = (patient && patient.id) || fallbackId || null;
+
+      buildSymptomOptions();
+      buildCategoryChips();
+      setDefaultSymptomDateTime();
+      updateSeverityReadout();
+
+      document.getElementById("symptom-form").addEventListener("submit", handleSymptomSubmit);
+      document.getElementById("symptom-severity").addEventListener("input", updateSeverityReadout);
+      document.getElementById("category-chips").addEventListener("click", handleCategoryClick);
+      document.getElementById("symptom-body").addEventListener("click", handleSymptomTableClick);
+      document.getElementById("export-symptoms").addEventListener("click", exportSymptomCsv);
+
+      if (!symptomPatientId) {
+        document.getElementById("symptom-save").disabled = true;
+        document.getElementById("symptom-storage-note").textContent = "Symptom entries are unavailable until the patient record loads.";
+        var errorNode = document.getElementById("symptom-error");
+        errorNode.hidden = false;
+        errorNode.textContent = "We could not tell which patient is signed in, so symptom entries are turned off.";
+        renderSymptomTracker();
+        return;
+      }
+
+      symptomEntries = loadSymptomEntries(symptomPatientId);
+      window.addEventListener("storage", function (event) {
+        if (event.key === SYMPTOM_KEY_PREFIX + symptomPatientId) {
+          symptomEntries = loadSymptomEntries(symptomPatientId);
+          renderSymptomTracker();
+        }
+      });
+      var resizeTimer;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          renderSymptomChart(filteredSymptomEntries());
+        }, 150);
+      });
+      renderSymptomTracker();
+    }
+
+    // Fills the symptom picker with one optgroup per PRO-CTCAE toxicity category.
+    function buildSymptomOptions() {
+      var select = document.getElementById("symptom-name");
+      SYMPTOM_CATEGORIES.forEach(function (category) {
+        var group = document.createElement("optgroup");
+        group.label = category.name;
+        SYMPTOMS.filter(function (item) { return item.category === category.id; }).forEach(function (item) {
+          var option = document.createElement("option");
+          option.value = item.id;
+          option.textContent = item.name;
+          group.appendChild(option);
+        });
+        select.appendChild(group);
+      });
+    }
+
+    // Builds the category filter buttons once; renderSymptomTracker only updates aria-pressed.
+    function buildCategoryChips() {
+      var host = document.getElementById("category-chips");
+      host.textContent = "";
+      var options = [{ id: "all", name: "All categories" }].concat(SYMPTOM_CATEGORIES);
+      options.forEach(function (option) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "chip";
+        button.setAttribute("data-category", option.id);
+        button.setAttribute("aria-pressed", option.id === symptomCategory ? "true" : "false");
+        button.textContent = option.name;
+        host.appendChild(button);
+      });
+    }
+
+    // Defaults the form to today's date and the current local time.
+    function setDefaultSymptomDateTime() {
+      var now = new Date();
+      document.getElementById("symptom-date").value = localDateValue(now);
+      document.getElementById("symptom-date").max = localDateValue(now);
+      document.getElementById("symptom-time").value = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+    }
+
+    // Updates the severity label, dot colour, and slider accent as the slider moves.
+    function updateSeverityReadout() {
+      var slider = document.getElementById("symptom-severity");
+      var value = Number(slider.value);
+      var label = severityLabel(value);
+      document.getElementById("severity-output").textContent = value + " · " + label;
+      document.getElementById("severity-dot").style.background = severityColor(value);
+      slider.style.accentColor = severityColor(value);
+    }
+
+    // Reads entries for one patient from this browser's local storage.
+    function loadSymptomEntries(patientId) {
+      try {
+        var raw = localStorage.getItem(SYMPTOM_KEY_PREFIX + patientId);
+        if (!raw) return [];
+        var parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(function (item) {
+          return item && typeof item.id === "string" && symptomById(item.symptomId)
+            && isSeverity(item.severity) && isFinite(item.occurredAt);
+        });
+      } catch (error) {
+        noteStorageIssue();
+        return [];
+      }
+    }
+
+    // Saves the current patient's entries in this browser.
+    function persistSymptomEntries() {
+      if (!symptomPatientId) return;
+      try {
+        localStorage.setItem(SYMPTOM_KEY_PREFIX + symptomPatientId, JSON.stringify(symptomEntries));
+      } catch (error) {
+        noteStorageIssue();
+      }
+    }
+
+    // Explains that entries will not survive leaving the page when storage is blocked.
+    function noteStorageIssue() {
+      if (!symptomStorageOK) return;
+      symptomStorageOK = false;
+      var note = document.getElementById("symptom-storage-note");
+      if (note) note.textContent = "This browser blocked local storage, so entries will clear when you leave this page.";
+    }
+
+    // Validates and saves one symptom report, then refreshes the whole tracker.
+    function handleSymptomSubmit(event) {
+      event.preventDefault();
+      hideSymptomError();
+      var dateValue = document.getElementById("symptom-date").value;
+      var timeValue = document.getElementById("symptom-time").value;
+      var symptomId = document.getElementById("symptom-name").value;
+      var severity = Number(document.getElementById("symptom-severity").value);
+
+      if (!dateValue || !timeValue) {
+        showSymptomError("Choose both a date and a time for this symptom.");
+        return;
+      }
+      if (!symptomById(symptomId)) {
+        showSymptomError("Choose a symptom from the list.");
+        return;
+      }
+      var occurredAt = new Date(dateValue + "T" + timeValue).getTime();
+      if (!isFinite(occurredAt)) {
+        showSymptomError("That date and time could not be read. Check both fields and try again.");
+        return;
+      }
+      if (occurredAt > Date.now() + 60 * 1000) {
+        showSymptomError("Choose a time that is not in the future.");
+        return;
+      }
+
+      var entry = {
+        id: makeSymptomId(),
+        symptomId: symptomId,
+        severity: isSeverity(severity) ? severity : 0,
+        occurredAt: occurredAt,
+        createdAt: Date.now()
+      };
+      symptomEntries.push(entry);
+      persistSymptomEntries();
+      renderSymptomTracker();
+
+      var symptom = symptomById(entry.symptomId);
+      document.getElementById("symptom-status").textContent = "Saved " + symptom.name
+        + " (" + severityLabel(entry.severity) + ") for "
+        + formatSymptomDate(entry.occurredAt) + " at " + formatSymptomTime(entry.occurredAt) + ".";
+    }
+
+    // Removes an entry when its Remove button is pressed.
+    function handleSymptomTableClick(event) {
+      var button = event.target.closest ? event.target.closest("button[data-remove]") : null;
+      if (!button) return;
+      var id = button.getAttribute("data-remove");
+      var removed = symptomEntries.filter(function (item) { return item.id === id; })[0];
+      symptomEntries = symptomEntries.filter(function (item) { return item.id !== id; });
+      persistSymptomEntries();
+      renderSymptomTracker();
+      document.getElementById("symptom-status").textContent = removed
+        ? "Removed the " + symptomById(removed.symptomId).name + " entry."
+        : "Entry removed.";
+    }
+
+    // Switches the toxicity category filter used by the chart and entry history.
+    function handleCategoryClick(event) {
+      var button = event.target.closest ? event.target.closest("button[data-category]") : null;
+      if (!button) return;
+      symptomCategory = button.getAttribute("data-category");
+      renderSymptomTracker();
+    }
+
+    // Returns entries matching the active toxicity category.
+    function filteredSymptomEntries() {
+      if (symptomCategory === "all") return symptomEntries.slice();
+      return symptomEntries.filter(function (entry) {
+        var symptom = symptomById(entry.symptomId);
+        return symptom && symptom.category === symptomCategory;
+      });
+    }
+
+    // Redraws stats, chart, and table, and keeps the shared summary in sync.
+    function renderSymptomTracker() {
+      summary.symptoms = symptomEntries.slice();
+      document.getElementById("export-symptoms").disabled = symptomEntries.length === 0;
+      syncCategoryChips();
+      renderSymptomStats();
+      renderSymptomChart(filteredSymptomEntries());
+      renderSymptomTable(filteredSymptomEntries());
+    }
+
+    function syncCategoryChips() {
+      var buttons = document.querySelectorAll("#category-chips button[data-category]");
+      Array.prototype.forEach.call(buttons, function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-category") === symptomCategory ? "true" : "false");
+      });
+    }
+
+    // Fills the four summary tiles and the "today" line from all entries in the last 7 days.
+    function renderSymptomStats() {
+      var start = startOfToday() - 6 * 24 * 60 * 60 * 1000;
+      var now = Date.now();
+      var recent = symptomEntries.filter(function (entry) {
+        return entry.occurredAt >= start && entry.occurredAt <= now + 60 * 1000;
+      });
+
+      document.getElementById("stat-count").textContent = String(recent.length);
+      document.getElementById("stat-count-note").textContent = "Last 7 days";
+
+      var total = recent.reduce(function (sum, entry) { return sum + entry.severity; }, 0);
+      document.getElementById("stat-avg").textContent = recent.length ? (total / recent.length).toFixed(1) : "—";
+      document.getElementById("stat-avg-note").textContent = "PRO-CTCAE 0–4";
+
+      var counts = {};
+      recent.forEach(function (entry) {
+        counts[entry.symptomId] = (counts[entry.symptomId] || 0) + 1;
+      });
+      var topId = null;
+      Object.keys(counts).forEach(function (id) {
+        if (topId === null || counts[id] > counts[topId]) topId = id;
+      });
+      document.getElementById("stat-top").textContent = topId ? symptomById(topId).name : "—";
+      document.getElementById("stat-top-note").textContent = topId ? counts[topId] + (counts[topId] === 1 ? " entry" : " entries") : "No entries yet";
+
+      var peak = null;
+      recent.forEach(function (entry) {
+        if (peak === null || entry.severity > peak.severity) peak = entry;
+      });
+      document.getElementById("stat-peak").textContent = peak ? String(peak.severity) : "—";
+      document.getElementById("stat-peak-note").textContent = peak
+        ? severityLabel(peak.severity) + " · " + symptomById(peak.symptomId).name
+        : "Last 7 days";
+
+      var todayStart = startOfToday();
+      var todayEntries = symptomEntries.filter(function (entry) {
+        return entry.occurredAt >= todayStart && entry.occurredAt <= now + 60 * 1000;
+      });
+      var todayNode = document.getElementById("today-summary");
+      if (!todayEntries.length) {
+        todayNode.textContent = "No entries today yet.";
+      } else {
+        var todayPeak = todayEntries.reduce(function (best, entry) {
+          return !best || entry.severity > best.severity ? entry : best;
+        }, null);
+        todayNode.textContent = "Today: " + todayEntries.length
+          + (todayEntries.length === 1 ? " entry" : " entries") + " · highest "
+          + severityLabel(todayPeak.severity) + " (" + symptomById(todayPeak.symptomId).name + ").";
+      }
+    }
+
+    // Draws the last 14 days of daily average severity for the active category.
+    function renderSymptomChart(entries) {
+      var host = document.getElementById("symptom-chart");
+      var valuesList = document.getElementById("symptom-chart-values");
+      host.textContent = "";
+      valuesList.textContent = "";
+      var categoryName = symptomCategory === "all" ? "All categories" : categoryNameFor(symptomCategory);
+      document.getElementById("symptom-chart-caption").textContent =
+        "Daily average severity · last " + symptomChartDays + " days · " + categoryName;
+
+      var days = [];
+      var today = new Date();
+      for (var offset = symptomChartDays - 1; offset >= 0; offset -= 1) {
+        var date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+        days.push({
+          date: date,
+          start: date.getTime(),
+          end: new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime(),
+          total: 0,
+          count: 0,
+          average: null
+        });
+      }
+      entries.forEach(function (entry) {
+        for (var i = 0; i < days.length; i += 1) {
+          if (entry.occurredAt >= days[i].start && entry.occurredAt < days[i].end) {
+            days[i].total += entry.severity;
+            days[i].count += 1;
+            break;
+          }
+        }
+      });
+      days.forEach(function (day) {
+        if (day.count) day.average = day.total / day.count;
+      });
+
+      var dataDays = days.filter(function (day) { return day.average !== null; });
+      if (!dataDays.length) {
+        var empty = document.createElement("p");
+        empty.className = "notice";
+        empty.textContent = "No entries in this category for the last " + symptomChartDays + " days.";
+        host.appendChild(empty);
+        return;
+      }
+
+      var W = Math.max(280, Math.min(680, Math.round(host.clientWidth || 660)));
+      var H = 240, L = 72, R = 10, T = 14, B = 40;
+      var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
+      svg.setAttribute("aria-label", "Line chart of daily average symptom severity over the last " + symptomChartDays + " days for " + categoryName + ".");
+      function xOf(index) { return L + (index / (symptomChartDays - 1)) * (W - L - R); }
+      function yOf(value) { return T + ((4 - value) / 4) * (H - T - B); }
+
+      for (var value = 0; value <= 4; value += 1) {
+        var y = yOf(value);
+        svg.appendChild(svgEl("line", { x1: L, y1: y, x2: W - R, y2: y, stroke: "#e6dcc8", "stroke-width": 1 }));
+        svg.appendChild(svgEl("text", { x: L - 8, y: y + 4, "text-anchor": "end", "font-size": 12, fill: "#6d6558", "font-family": "inherit" }))
+          .textContent = SEVERITY_LABELS[value];
+      }
+
+      [0, Math.floor((symptomChartDays - 1) / 2), symptomChartDays - 1].forEach(function (index, position) {
+        var anchor = position === 0 ? "start" : position === 2 ? "end" : "middle";
+        var label = svgEl("text", { x: xOf(index), y: H - 14, "text-anchor": anchor, "font-size": 12, fill: "#6d6558", "font-family": "inherit" });
+        label.textContent = formatShortDate(days[index].date);
+        svg.appendChild(label);
+      });
+
+      var segments = [];
+      var current = [];
+      dataDays.forEach(function (day) {
+        var index = days.indexOf(day);
+        if (current.length && index !== current[current.length - 1].index + 1) {
+          segments.push(current);
+          current = [];
+        }
+        current.push({ index: index, average: day.average });
+      });
+      if (current.length) segments.push(current);
+
+      segments.forEach(function (segment) {
+        if (segment.length < 2) return;
+        var points = segment.map(function (point) {
+          return xOf(point.index).toFixed(1) + "," + yOf(point.average).toFixed(1);
+        }).join(" ");
+        svg.appendChild(svgEl("polyline", { points: points, fill: "none", stroke: "#2b6a4d", "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      });
+
+      dataDays.forEach(function (day) {
+        var index = days.indexOf(day);
+        var circle = svgEl("circle", {
+          cx: xOf(index).toFixed(1),
+          cy: yOf(day.average).toFixed(1),
+          r: 4,
+          fill: severityColor(Math.round(day.average)),
+          stroke: "#fffdf7",
+          "stroke-width": 2
+        });
+        var title = svgEl("title", {});
+        title.textContent = formatSymptomDate(day.start) + ": average " + day.average.toFixed(1) + " (" + day.count + (day.count === 1 ? " entry" : " entries") + ")";
+        circle.appendChild(title);
+        svg.appendChild(circle);
+
+        var item = document.createElement("li");
+        item.textContent = formatSymptomDate(day.start) + " — average " + day.average.toFixed(1) + " (" + day.count + (day.count === 1 ? " entry" : " entries") + ")";
+        valuesList.appendChild(item);
+      });
+
+      host.appendChild(svg);
+    }
+
+    // Fills the entry history table, most recent first, capped at 100 rows.
+    function renderSymptomTable(entries) {
+      var sorted = entries.slice().sort(function (a, b) { return b.occurredAt - a.occurredAt; });
+      var body = document.getElementById("symptom-body");
+      var wrap = document.getElementById("symptom-table-wrap");
+      var emptyNode = document.getElementById("symptom-empty");
+      body.textContent = "";
+
+      if (!sorted.length) {
+        emptyNode.hidden = false;
+        emptyNode.textContent = symptomCategory === "all"
+          ? "No symptoms logged yet. Add your first entry above."
+          : "No entries in this category yet. Choose another category or add an entry.";
+        wrap.hidden = true;
+        return;
+      }
+
+      emptyNode.hidden = true;
+      wrap.hidden = false;
+      var shown = sorted.slice(0, 100);
+      var categoryName = symptomCategory === "all" ? "All categories" : categoryNameFor(symptomCategory);
+      document.getElementById("symptom-table-caption").textContent = categoryName + " · " + sorted.length
+        + (sorted.length === 1 ? " entry" : " entries") + (sorted.length > 100 ? " · showing latest 100" : "") + " · most recent first";
+
+      shown.forEach(function (entry) {
+        var symptom = symptomById(entry.symptomId);
+        var row = document.createElement("tr");
+
+        var dateCell = document.createElement("td");
+        dateCell.setAttribute("data-label", "Date");
+        dateCell.textContent = formatSymptomDate(entry.occurredAt);
+        row.appendChild(dateCell);
+
+        var timeCell = document.createElement("td");
+        timeCell.setAttribute("data-label", "Time");
+        timeCell.textContent = formatSymptomTime(entry.occurredAt);
+        row.appendChild(timeCell);
+
+        var symptomCell = document.createElement("td");
+        symptomCell.setAttribute("data-label", "Symptom");
+        var symptomValue = document.createElement("span");
+        symptomValue.className = "cell-value";
+        symptomValue.textContent = symptom.name;
+        var categoryNote = document.createElement("span");
+        categoryNote.className = "cat-note";
+        categoryNote.textContent = categoryNameFor(symptom.category);
+        symptomValue.appendChild(categoryNote);
+        symptomCell.appendChild(symptomValue);
+        row.appendChild(symptomCell);
+
+        var severityCell = document.createElement("td");
+        severityCell.setAttribute("data-label", "Severity");
+        var badge = document.createElement("span");
+        badge.className = "sev-badge";
+        var dot = document.createElement("span");
+        dot.className = "sev-dot";
+        dot.setAttribute("aria-hidden", "true");
+        dot.style.background = severityColor(entry.severity);
+        badge.appendChild(dot);
+        badge.appendChild(document.createTextNode(severityLabel(entry.severity) + " (" + entry.severity + ")"));
+        severityCell.appendChild(badge);
+        row.appendChild(severityCell);
+
+        var actionCell = document.createElement("td");
+        actionCell.setAttribute("data-label", "");
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "link-button";
+        remove.setAttribute("data-remove", entry.id);
+        remove.setAttribute("aria-label", "Remove " + symptom.name + " entry from " + formatSymptomDate(entry.occurredAt) + " at " + formatSymptomTime(entry.occurredAt));
+        remove.textContent = "Remove";
+        actionCell.appendChild(remove);
+        row.appendChild(actionCell);
+
+        body.appendChild(row);
+      });
+    }
+
+    // Downloads every entry as a de-identified CSV for research or care review.
+    // One row per entry, oldest first, with a random study id instead of direct identifiers.
+    function exportSymptomCsv() {
+      if (!symptomEntries.length) return;
+      var studyId = getStudyId();
+      var header = ["study_id", "entry_id", "symptom_id", "symptom", "category", "severity", "severity_label", "occurred_at", "recorded_at", "scale", "source"];
+      var rows = [header.map(csvCell).join(",")];
+      symptomEntries.slice().sort(function (a, b) { return a.occurredAt - b.occurredAt; }).forEach(function (item) {
+        var symptom = symptomById(item.symptomId);
+        rows.push([
+          studyId,
+          item.id,
+          item.symptomId,
+          symptom ? symptom.name : "Unknown",
+          symptom ? categoryNameFor(symptom.category) : "Uncategorized",
+          item.severity,
+          severityLabel(item.severity),
+          new Date(item.occurredAt).toISOString(),
+          new Date(item.createdAt || item.occurredAt).toISOString(),
+          "PRO-CTCAE 0-4",
+          "patient-reported"
+        ].map(csvCell).join(","));
+      });
+      downloadText("oncology-symptoms-" + localDateValue(new Date()) + ".csv", "\uFEFF" + rows.join("\r\n"), "text/csv;charset=utf-8");
+      document.getElementById("export-status").textContent = "Downloaded " + symptomEntries.length
+        + (symptomEntries.length === 1 ? " entry" : " entries") + " (study ID " + studyId.slice(0, 8) + ").";
+    }
+
+    // Returns a random study id kept in this browser, so repeat exports stay linkable
+    // without using the patient's name or medical record number.
+    function getStudyId() {
+      var key = "onco-symptom-study-id:" + symptomPatientId;
+      try {
+        var existing = localStorage.getItem(key);
+        if (existing) return existing;
+        var created = makeSymptomId();
+        localStorage.setItem(key, created);
+        return created;
+      } catch (error) {
+        noteStorageIssue();
+        return makeSymptomId();
+      }
+    }
+
+    function csvCell(value) {
+      var text = value === null || value === undefined ? "" : String(value);
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+
+    function showSymptomError(message) {
+      var node = document.getElementById("symptom-error");
+      node.hidden = false;
+      node.textContent = message;
+    }
+
+    function hideSymptomError() {
+      document.getElementById("symptom-error").hidden = true;
+    }
+
+    function symptomById(id) {
+      for (var i = 0; i < SYMPTOMS.length; i += 1) {
+        if (SYMPTOMS[i].id === id) return SYMPTOMS[i];
+      }
+      return null;
+    }
+
+    function categoryNameFor(id) {
+      for (var i = 0; i < SYMPTOM_CATEGORIES.length; i += 1) {
+        if (SYMPTOM_CATEGORIES[i].id === id) return SYMPTOM_CATEGORIES[i].name;
+      }
+      return "Uncategorized";
+    }
+
+    function severityLabel(value) {
+      var index = Math.max(0, Math.min(4, Math.round(value)));
+      return SEVERITY_LABELS[index];
+    }
+
+    function severityColor(value) {
+      var index = Math.max(0, Math.min(4, Math.round(value)));
+      return SEVERITY_COLORS[index];
+    }
+
+    function isSeverity(value) {
+      return typeof value === "number" && value >= 0 && value <= 4 && Math.floor(value) === value;
+    }
+
+    function makeSymptomId() {
+      if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+      return "s-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    }
+
+    function startOfToday() {
+      var now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    }
+
+    function pad2(value) {
+      return value < 10 ? "0" + value : String(value);
+    }
+
+    function localDateValue(date) {
+      return date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
+    }
+
+    function formatSymptomDate(value) {
+      return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function formatSymptomTime(value) {
+      return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    }
+
+    function formatShortDate(date) {
+      return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+
+    // Builds the SMART Health Link when the user presses "Create health link".
+    // REQUESTS: creates a hosted file slot on the public SHL demo API (api.vaxx.link)
+    // and uploads the encrypted summary there. Only encrypted text leaves the browser.
+    // READS: the data already loaded in this page.
+    // Student sees: a link in a text box and a QR code that works right away.
+    async function createHealthLink(data) {
+      var status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var token = await encryptJwe(JSON.stringify(ipsBundle(data)), keyBytes);
+
+      status.textContent = "Hosting the encrypted file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      var shl = await created.json();
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: {
+          "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken
+        },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: base64url(keyBytes),
+        label: "Patient summary"
+      };
+      var viewer = "https://viewer.tcpdev.org/shlink.html#shlink:/" + base64url(JSON.stringify(payload));
+
+      document.getElementById("share-result").hidden = false;
+      document.getElementById("share-link").value = viewer;
+      var holder = document.getElementById("qr-code");
+      holder.textContent = "";
+      var qr = makeQr(viewer);
+      if (qr) {
+        holder.hidden = false;
+        holder.appendChild(drawQr(qr, "QR code for the SMART Health Link"));
+        status.textContent = "Done. Scan the code, or copy the link.";
+      } else {
+        holder.hidden = true;
+        status.textContent = "Done. The link is too long for a QR code, so copy the link instead.";
+      }
+    }
+
+    // Encrypts text into a compact JWE (alg dir, enc A256GCM) using the browser's built-in crypto.
+    // Student sees: nothing directly; the result is the encrypted text that is hosted for the health link.
+    async function encryptJwe(text, keyBytes) {
+      var header = base64url(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" }));
+      var key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var sealed = new Uint8Array(await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(header), tagLength: 128 },
+        key,
+        new TextEncoder().encode(text)
+      ));
+      var cipher = sealed.slice(0, sealed.length - 16);
+      var tag = sealed.slice(sealed.length - 16);
+      return header + ".." + base64url(iv) + "." + base64url(cipher) + "." + base64url(tag);
+    }
+
+    // Saves a text file to the student's downloads folder.
+    // Student sees: the browser downloading a file with the given name.
+    function downloadText(name, text, type) {
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" }));
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    }
+
+    // Packs the loaded patient data into an International Patient Summary document (a FHIR Bundle).
+    // READS: the data already loaded in this page. Requests nothing.
+    function ipsBundle(data) {
+      var patient = data.patient;
+      var entries = [entry(patient)];
+      var problems = (data.problems || []).map(entry);
+      var allergies = (data.allergies || []).map(entry);
+      var medications = (data.medications || []).map(entry);
+      var immunizations = (data.immunizations || []).map(entry);
+      var results = (data.results || []).map(entry);
+      var symptoms = (data.symptoms || []).map(function (item) {
+        return symptomObservation(item, patient.id);
+      }).map(entry);
+      entries = entries.concat(problems, allergies, medications, immunizations, results, symptoms);
+
+      var composition = {
+        resourceType: "Composition",
+        status: "final",
+        type: loincCode("60591-5", "Patient summary Document"),
+        subject: { reference: "urn:uuid:" + patient.id },
+        date: new Date().toISOString(),
+        title: "International Patient Summary",
+        author: [{ display: "SMART Patient App" }],
+        section: [
+          ipsSection("Problems", "11450-4", problems),
+          ipsSection("Allergies and intolerances", "48765-2", allergies),
+          ipsSection("Medications", "10160-0", medications),
+          ipsSection("Immunizations", "11369-6", immunizations),
+          ipsSection("Results", "30954-2", results),
+          textSection("Patient-reported symptoms", symptoms)
+        ]
+      };
+      entries.unshift(entry(composition));
+
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: entries
+      };
+    }
+
+    // Wraps one resource as a Bundle entry with a urn:uuid address.
+    function entry(resource) {
+      if (!resource.id) resource.id = crypto.randomUUID();
+      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+    }
+
+    // Builds one Composition section whose code is text only, used when no
+    // suitable LOINC code is available for the section.
+    function textSection(title, entries) {
+      var out = { title: title, code: { coding: [{ system: LOINC, code: "10164-2", display: "History of Present illness Narrative" }], text: title } };
+      if (entries.length) {
+        out.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else {
+        out.emptyReason = { text: "No information available" };
+      }
+      return out;
+    }
+
+    // Turns one locally stored symptom entry into a patient-reported Observation.
+    // valueInteger holds the PRO-CTCAE severity from 0 (none) to 4 (very severe).
+    function symptomObservation(item, patientId) {
+      var symptom = symptomById(item.symptomId);
+      var name = symptom ? symptom.name : "Symptom";
+      var category = symptom ? categoryNameFor(symptom.category) : "Uncategorized";
+      return {
+        resourceType: "Observation",
+        status: "final",
+        category: [{
+          coding: [{
+            system: "http://terminology.hl7.org/CodeSystem/observation-category",
+            code: "survey",
+            display: "Survey"
+          }]
+        }],
+        code: { coding: [{ system: "https://gingeranela.github.io/onco-symptom-app/symptoms", code: item.symptomId, display: "Patient-reported " + name.toLowerCase() + " severity" }], text: "Patient-reported " + name.toLowerCase() + " severity" },
+        subject: { reference: "urn:uuid:" + patientId },
+        effectiveDateTime: new Date(item.occurredAt).toISOString(),
+        valueInteger: item.severity,
+        note: [{
+          text: "PRO-CTCAE severity scale: 0 none, 1 mild, 2 moderate, 3 severe, 4 very severe. Toxicity category: " + category + "."
+        }]
+      };
+    }
+
+    // Builds one Composition section; if it has no entries it says so with emptyReason.
+    function ipsSection(title, code, entries) {
+      var out = { title: title, code: loincCode(code, title) };
+      if (entries.length) {
+        out.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else {
+        out.emptyReason = { text: "No information available" };
+      }
+      return out;
+    }
+
+    // Makes a CodeableConcept with one LOINC coding.
+    function loincCode(code, display) {
+      return { coding: [{ system: LOINC, code: code, display: display }] };
+    }
+
+    // Turns text or bytes into URL-safe base64 without padding.
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      for (var i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+
+    // Draws the QR grid as a crisp black-and-white SVG image with the required blank border.
+    // Student sees: the square QR code; screen readers hear the label.
+    function drawQr(qr, label) {
+      var quiet = 4, total = qr.size + quiet * 2;
+      var svg = svgEl("svg", { viewBox: "0 0 " + total + " " + total, role: "img", "shape-rendering": "crispEdges" });
+      svg.setAttribute("aria-label", label);
+      svg.appendChild(svgEl("rect", { x: 0, y: 0, width: total, height: total, fill: "#ffffff" }));
+      var path = "";
+      for (var y = 0; y < qr.size; y++) for (var x = 0; x < qr.size; x++) {
+        if (qr.modules[y][x]) path += "M" + (x + quiet) + " " + (y + quiet) + "h1v1h-1z";
+      }
+      svg.appendChild(svgEl("path", { d: path, fill: "#000000" }));
+      return svg;
+    }
+
+    var QR_ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24];
+    var QR_NUM_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9];
+
+    // Makes a QR code (error correction level M) for a piece of text, in plain JavaScript.
+    // It requests nothing and reads no patient field. It only turns the text into a grid of dark and light squares.
+    // Student sees: nothing by itself; drawQr() uses the grid to show the code. Returns null if the text is too long.
+    function makeQr(text) {
+      var bytes = Array.prototype.slice.call(new TextEncoder().encode(text));
+      var version = 0, dataCapacity = 0;
+      for (var v = 1; v <= 14; v++) {
+        var cap = qrDataCodewords(v) * 8;
+        var needed = 4 + (v < 10 ? 8 : 16) + bytes.length * 8;
+        if (needed <= cap) { version = v; dataCapacity = cap; break; }
+      }
+      if (!version) return null;
+
+      var bits = [];
+      function push(value, count) { for (var i = count - 1; i >= 0; i--) bits.push((value >>> i) & 1); }
+      push(4, 4);
+      push(bytes.length, version < 10 ? 8 : 16);
+      bytes.forEach(function (b) { push(b, 8); });
+      push(0, Math.min(4, dataCapacity - bits.length));
+      push(0, (8 - bits.length % 8) % 8);
+      for (var pad = 0xEC; bits.length < dataCapacity; pad ^= 0xEC ^ 0x11) push(pad, 8);
+      var data = [];
+      for (var i = 0; i < bits.length; i += 8) {
+        var byte = 0;
+        for (var j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+        data.push(byte);
+      }
+
+      var codewords = qrAddEcc(data, version);
+      var size = version * 4 + 17;
+      var modules = [], isFunction = [];
+      for (var y = 0; y < size; y++) { modules.push(new Array(size).fill(false)); isFunction.push(new Array(size).fill(false)); }
+      function setFunction(x, y, dark) { modules[y][x] = dark; isFunction[y][x] = true; }
+
+      for (var k = 0; k < size; k++) { setFunction(6, k, k % 2 === 0); setFunction(k, 6, k % 2 === 0); }
+      function finder(cx, cy) {
+        for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+          var dist = Math.max(Math.abs(dx), Math.abs(dy)), xx = cx + dx, yy = cy + dy;
+          if (xx >= 0 && xx < size && yy >= 0 && yy < size) setFunction(xx, yy, dist !== 2 && dist !== 4);
+        }
+      }
+      finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+      var align = qrAlignPositions(version, size);
+      for (var a = 0; a < align.length; a++) for (var b = 0; b < align.length; b++) {
+        if ((a === 0 && b === 0) || (a === 0 && b === align.length - 1) || (a === align.length - 1 && b === 0)) continue;
+        for (var dy2 = -2; dy2 <= 2; dy2++) for (var dx2 = -2; dx2 <= 2; dx2++) {
+          setFunction(align[a] + dx2, align[b] + dy2, Math.max(Math.abs(dx2), Math.abs(dy2)) !== 1);
+        }
+      }
+      function formatBits(mask) {
+        var d = mask, rem = d;
+        for (var n = 0; n < 10; n++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        var fb = ((d << 10) | rem) ^ 0x5412;
+        function bit(n2) { return ((fb >>> n2) & 1) !== 0; }
+        for (var n3 = 0; n3 <= 5; n3++) setFunction(8, n3, bit(n3));
+        setFunction(8, 7, bit(6)); setFunction(8, 8, bit(7)); setFunction(7, 8, bit(8));
+        for (var n4 = 9; n4 < 15; n4++) setFunction(14 - n4, 8, bit(n4));
+        for (var n5 = 0; n5 < 8; n5++) setFunction(size - 1 - n5, 8, bit(n5));
+        for (var n6 = 8; n6 < 15; n6++) setFunction(8, size - 15 + n6, bit(n6));
+        setFunction(8, size - 8, true);
+      }
+      formatBits(0);
+      if (version >= 7) {
+        var vr = version;
+        for (var m = 0; m < 12; m++) vr = (vr << 1) ^ ((vr >>> 11) * 0x1F25);
+        var vb = (version << 12) | vr;
+        for (var q = 0; q < 18; q++) {
+          var on = ((vb >>> q) & 1) !== 0, p1 = size - 11 + q % 3, p2 = Math.floor(q / 3);
+          setFunction(p1, p2, on); setFunction(p2, p1, on);
+        }
+      }
+
+      var idx = 0;
+      for (var right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (var vert = 0; vert < size; vert++) for (var s = 0; s < 2; s++) {
+          var x = right - s, up = ((right + 1) & 2) === 0, yy2 = up ? size - 1 - vert : vert;
+          if (!isFunction[yy2][x] && idx < codewords.length * 8) {
+            modules[yy2][x] = ((codewords[idx >>> 3] >>> (7 - (idx & 7))) & 1) !== 0;
+            idx++;
+          }
+        }
+      }
+
+      var best = -1, bestScore = Infinity;
+      for (var mask = 0; mask < 8; mask++) {
+        qrApplyMask(modules, isFunction, size, mask);
+        var score = qrPenalty(modules, size);
+        if (score < bestScore) { bestScore = score; best = mask; }
+        qrApplyMask(modules, isFunction, size, mask);
+      }
+      qrApplyMask(modules, isFunction, size, best);
+      formatBits(best);
+      return { size: size, modules: modules, version: version, mask: best };
+    }
+
+    // Counts how many data bytes fit in one QR version at level M.
+    function qrDataCodewords(version) {
+      var raw = (16 * version + 128) * version + 64;
+      if (version >= 2) {
+        var n = Math.floor(version / 7) + 2;
+        raw -= (25 * n - 10) * n - 55;
+        if (version >= 7) raw -= 36;
+      }
+      return Math.floor(raw / 8) - QR_ECC_PER_BLOCK[version] * QR_NUM_BLOCKS[version];
+    }
+
+    // Finds where the small alignment squares go for this QR version.
+    function qrAlignPositions(version, size) {
+      if (version === 1) return [];
+      var n = Math.floor(version / 7) + 2;
+      var step = Math.ceil((version * 4 + 4) / (n * 2 - 2)) * 2;
+      var result = [6];
+      for (var pos = size - 7; result.length < n; pos -= step) result.splice(1, 0, pos);
+      return result;
+    }
+
+    // Adds the error-correction bytes that let a phone camera read a slightly damaged code.
+    function qrAddEcc(data, version) {
+      var numBlocks = QR_NUM_BLOCKS[version], eccLen = QR_ECC_PER_BLOCK[version];
+      var raw = (16 * version + 128) * version + 64;
+      if (version >= 2) {
+        var n = Math.floor(version / 7) + 2;
+        raw -= (25 * n - 10) * n - 55;
+        if (version >= 7) raw -= 36;
+      }
+      var rawCodewords = Math.floor(raw / 8);
+      var shortBlocks = numBlocks - rawCodewords % numBlocks;
+      var shortLen = Math.floor(rawCodewords / numBlocks);
+      var divisor = qrDivisor(eccLen), blocks = [], k = 0;
+      for (var i = 0; i < numBlocks; i++) {
+        var len = shortLen - eccLen + (i < shortBlocks ? 0 : 1);
+        var chunk = data.slice(k, k + len);
+        k += len;
+        var ecc = qrRemainder(chunk, divisor);
+        if (i < shortBlocks) chunk.push(0);
+        blocks.push(chunk.concat(ecc));
+      }
+      var out = [];
+      for (var c = 0; c < blocks[0].length; c++) {
+        for (var b = 0; b < blocks.length; b++) {
+          if (c !== shortLen - eccLen || b >= shortBlocks) out.push(blocks[b][c]);
+        }
+      }
+      return out;
+    }
+
+    // Multiplies two numbers in the math system QR error correction uses.
+    function qrMultiply(x, y) {
+      var z = 0;
+      for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; }
+      return z;
+    }
+
+    function qrDivisor(degree) {
+      var result = [];
+      for (var i = 0; i < degree - 1; i++) result.push(0);
+      result.push(1);
+      var root = 1;
+      for (var d = 0; d < degree; d++) {
+        for (var j = 0; j < result.length; j++) {
+          result[j] = qrMultiply(result[j], root);
+          if (j + 1 < result.length) result[j] ^= result[j + 1];
+        }
+        root = qrMultiply(root, 0x02);
+      }
+      return result;
+    }
+
+    function qrRemainder(data, divisor) {
+      var result = divisor.map(function () { return 0; });
+      data.forEach(function (b) {
+        var factor = b ^ result.shift();
+        result.push(0);
+        divisor.forEach(function (coef, i) { result[i] ^= qrMultiply(coef, factor); });
+      });
+      return result;
+    }
+
+    // Flips the squares in one of the 8 standard patterns so the code never has big blank areas.
+    function qrApplyMask(modules, isFunction, size, mask) {
+      for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+        var invert;
+        switch (mask) {
+          case 0: invert = (x + y) % 2 === 0; break;
+          case 1: invert = y % 2 === 0; break;
+          case 2: invert = x % 3 === 0; break;
+          case 3: invert = (x + y) % 3 === 0; break;
+          case 4: invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+          case 5: invert = x * y % 2 + x * y % 3 === 0; break;
+          case 6: invert = (x * y % 2 + x * y % 3) % 2 === 0; break;
+          default: invert = ((x + y) % 2 + x * y % 3) % 2 === 0;
+        }
+        if (!isFunction[y][x] && invert) modules[y][x] = !modules[y][x];
+      }
+    }
+
+    // Scores how easy a pattern is to scan (lower is better) so the best of the 8 patterns is used.
+    function qrPenalty(modules, size) {
+      var score = 0, dark = 0, x, y, run, i;
+      for (y = 0; y < size; y++) {
+        run = 1;
+        for (x = 1; x < size; x++) {
+          if (modules[y][x] === modules[y][x - 1]) { run++; if (run === 5) score += 3; else if (run > 5) score++; } else run = 1;
+        }
+      }
+      for (x = 0; x < size; x++) {
+        run = 1;
+        for (y = 1; y < size; y++) {
+          if (modules[y][x] === modules[y - 1][x]) { run++; if (run === 5) score += 3; else if (run > 5) score++; } else run = 1;
+        }
+      }
+      for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) {
+        var c = modules[y][x];
+        if (c === modules[y][x + 1] && c === modules[y + 1][x] && c === modules[y + 1][x + 1]) score += 3;
+      }
+      var pattern = [true, false, true, true, true, false, true];
+      function hasPattern(get) {
+        for (var s = 0; s + 7 <= size; s++) {
+          var ok = true;
+          for (var t = 0; t < 7; t++) if (get(s + t) !== pattern[t]) { ok = false; break; }
+          if (!ok) continue;
+          var before = true, after = true;
+          for (var u = 1; u <= 4; u++) {
+            if (s - u >= 0 && get(s - u)) before = false;
+            if (s + 6 + u < size && get(s + 6 + u)) after = false;
+          }
+          if (before || after) score += 40;
+        }
+      }
+      for (y = 0; y < size; y++) (function (row) { hasPattern(function (n) { return modules[row][n]; }); })(y);
+      for (x = 0; x < size; x++) (function (col) { hasPattern(function (n) { return modules[n][col]; }); })(x);
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (modules[y][x]) dark++;
+      var total = size * size;
+      score += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+      return score;
+    }
+  </script>
+</body>
+</html>
