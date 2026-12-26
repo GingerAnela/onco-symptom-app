@@ -19,13 +19,16 @@ The problem is the gap between visits: symptoms that occur at home are often not
 - App after sign-in: https://gingeranela.github.io/onco-symptom-app/
 - Repository: https://github.com/GingerAnela/onco-symptom-app
 
-**Changes from the starter app.** The starter app signs a patient in to the SMART sandbox and shows a basic record page. This version adds:
+**Changes from the starter app.** The starter app already signed a patient in, listed problems, allergies, medications, immunizations, and results, and built an International Patient Summary with a SMART Health Link and QR code. It hosted the encrypted file on a public demo server. Its section searches turned any failed request into an empty list, so a failure looked the same as "None recorded". This version adds:
 
 - A PRO-CTCAE symptom tracker: 19 symptoms in 7 toxicity categories, each entry with a date, time, and 0–4 severity.
 - Last-7-day statistics, a 14-day daily average severity chart, and toxicity-category filters for the chart and entry history.
 - A de-identified CSV export that uses a random study ID.
+- Blood count trend charts and a recent-results table limited to selected LOINC codes.
 - Symptom entries included in the shared International Patient Summary, as Observation resources plus a patient-reported symptoms section.
-- Plain-language loading, error, and empty-result messages.
+- A health link that works from an `ips.txt` file committed to this repository, replacing the public demo server.
+- Separate messages for a failed request ("Could not load this section") and an empty result ("None recorded").
+- Plain-language loading and error messages.
 - An optional patient picker at `launch/launch.html`.
 
 ### Requirement 2: FHIR data retrieval and use
@@ -75,7 +78,7 @@ The client ID `my_web_app` tells the authorization server which application is a
 | `patient/MedicationRequest.read` | Read the patient's medication requests | Medications list |
 | `patient/Immunization.read` | Read the patient's immunizations | Immunizations list |
 
-All data scopes are read-only and limited to the one patient in context. The scopes granted can differ from the scopes requested: a server or the user can grant fewer, and the access token response lists what was actually granted. A resource whose scope was not granted cannot be read, so its section would be unavailable rather than empty.
+All data scopes are read-only and limited to the one patient in context. The scopes granted can differ from the scopes requested: a server or the user can grant fewer, and the access token response lists what was actually granted. A resource whose scope was not granted cannot be read, so its section would show "Could not load this section" rather than "None recorded".
 
 #### End-to-end flow
 
@@ -91,7 +94,7 @@ The redirect URI must match the registered value exactly. Otherwise the authoriz
 
 ### Requirement 4: Accurate and understandable information
 
-Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says it could not load, while a successful query with no resources says none are recorded. The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
+Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says "Could not load this section", while a successful query with no resources says "None recorded". A missing allergy list is therefore never presented as "no known allergies". The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
 
 The app states its limits in the interface and documentation. Results are limited to the LOINC codes the app requests, not the whole chart. Symptoms are patient-reported and stored locally. Sharing is manual. The app does not provide real-time provider monitoring, diagnosis, or treatment advice.
 
@@ -105,7 +108,7 @@ Symptom data stays in the browser unless the patient exports a CSV or creates a 
 
 The app includes a patient-controlled sharing feature that reduces repeated data entry. **Create health link** assembles an International Patient Summary that includes the patient record, problems, allergies, medications, immunizations, selected results, and the patient's symptom Observations and narrative symptom section. It encrypts the bundle, creates a SMART Health Link and QR code, and lets the patient give the link or QR code to a clinician instead of repeating the same history on paper.
 
-What works today: the app creates the encrypted payload, downloads `ips.txt`, generates the link and QR code, and a SMART Health Link viewer can open the summary after the file is committed to the repository. What is planned: selective sharing by symptom, result, vital sign, or whole chart, with a separate bundle and key for each link; expiration, revocation, and passcode options; and hosting that does not require manually committing a new `ips.txt` for every link. The current static app does not push data to a provider or EHR automatically.
+What works today: the app creates the encrypted payload, downloads `ips.txt`, generates the link and QR code, and a SMART Health Link viewer can open the summary after the file is committed to the repository. The starter app posted the encrypted file to a public demo server; this app serves it from the repository instead. What is planned: selective sharing by symptom, result, vital sign, or whole chart, with a separate bundle and key for each link; expiration, revocation, and passcode options; and hosting that does not require manually committing a new `ips.txt` for every link. The current static app does not push data to a provider or EHR automatically.
 
 ## What patients can do
 
