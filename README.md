@@ -13,6 +13,8 @@ These sections map the app and repository to the five required HL7 recording are
 
 The app is a patient-facing oncology symptom tracker built on SMART on FHIR. A patient signs in through the SMART Health IT R4 sandbox, reviews record data the app is allowed to read, and records symptoms between visits using a date, time, symptom, and PRO-CTCAE severity. The app turns those entries into a longitudinal chart, category filters, summary statistics, a de-identified CSV, and a shareable International Patient Summary.
 
+**Intended user:** patients in cancer treatment, using the app between visits.
+
 The problem is the gap between visits: symptoms that occur at home are often not captured in a structured way. The app gives the patient a place to record them and a deliberate way to share them. It is not a diagnostic tool, an EHR replacement, or an automatic monitoring service.
 
 - Live patient sign-in: [https://gingeranela.github.io/onco-symptom-app/launch.html](https://gingeranela.github.io/onco-symptom-app/launch.html)
@@ -33,6 +35,17 @@ The problem is the gap between visits: symptoms that occur at home are often not
 ### Requirement 2: FHIR data retrieval and use
 
 The app uses FHIR R4 reads only. After authorization, `index.html` calls `FHIR.oauth2.ready()`, reads the patient context, and calls `client.patient.read()` for the Patient resource. It then queries the FHIR server for the resources the patient authorized: Observations for selected laboratory and vital-sign LOINC codes, Conditions, AllergyIntolerances, MedicationRequests, and Immunizations. The record sections render those resources; the patient identity comes from the Patient resource.
+
+| Resource | Request | Used for |
+| --- | --- | --- |
+| Patient | `client.patient.read()` | Name, gender, birth date, and age |
+| Observation | `Observation?patient={id}&code={LOINC codes}&_sort=-date&_count=200` | Recent results and blood count trends |
+| Condition | `Condition?patient={id}&_count=50` | Problems list |
+| AllergyIntolerance | `AllergyIntolerance?patient={id}&_count=50` | Allergies list |
+| MedicationRequest | `MedicationRequest?patient={id}&_count=50` | Medications list |
+| Immunization | `Immunization?patient={id}&_count=50` | Immunizations list |
+
+The Observation search asks for these LOINC codes: height 8302-2, blood pressure panel 85354-9 (systolic 8480-6, diastolic 8462-4), HDL 2085-9, LDL 13457-7, weight 29463-7, BMI 39156-5, white blood cells 6690-2, neutrophils 751-8, hemoglobin 718-7, and platelets 777-3. Every request is scoped to the signed-in patient's ID from the launch context. Blood pressure is read from the panel's components, and the other results are matched by code.
 
 The app does not create, update, or delete FHIR resources. Symptom entries are stored in browser `localStorage`, not written to the FHIR server. The shared International Patient Summary is assembled in the browser because the sandbox does not expose `Patient/$summary`.
 
@@ -93,7 +106,7 @@ The redirect URI must match the registered value exactly. Otherwise the authoriz
 
 ### Requirement 4: Accurate and understandable information
 
-Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says "Could not load this section", while a successful query with no resources says "None recorded". A missing allergy list is therefore never presented as "no known allergies". The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
+Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says "Could not load this section", while a successful query with no resources says "None recorded". A missing allergy list is therefore never presented as "no known allergies". A single result with no value shows "Not recorded", so it is not mistaken for a normal value. The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
 
 The app states its limits in the interface and documentation. Results are limited to the LOINC codes the app requests, not the whole chart. Symptoms are patient-reported and stored locally. Sharing is manual. The app does not provide real-time provider monitoring, diagnosis, or treatment advice.
 
@@ -138,11 +151,13 @@ What works today: the app encrypts the summary in the browser, uploads it to the
 ## Run the deployed app
 
 1. Open the [patient sign-in page](https://gingeranela.github.io/onco-symptom-app/launch.html).
-2. `launch.html` builds the sandbox `iss` and sends the browser to the SMART sandbox authorization server.
+2. `launch.html` starts a **patient standalone** launch against the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) and sends the browser to the sandbox sign-in.
 3. On the sandbox sign-in page, choose a test patient and approve the read-only scopes. No client secret or API key is required for this public client.
 4. The browser returns to `index.html`. The app exchanges the authorization code for a token, reads the patient context, and shows the record and symptom tracker.
 5. A successful launch ends on **My oncology summary**, which shows the patient's name, gender, birth date, and age, followed by the Symptom tracker, Recent results, and the summary sections.
 6. To test a health link, select **Create health link** and open the link or scan the QR code in a SMART Health Link viewer. See [SMART Health Link](#smart-health-link).
+
+**Settings to enter:** none. The client ID (`my_web_app`), scopes, and redirect URI are fixed in `launch.html` and listed under Requirement 3. On the sandbox page, choose any test patient and approve the scopes.
 
 Use sandbox data only. Do not enter real patient information.
 
