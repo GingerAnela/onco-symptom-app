@@ -4,23 +4,33 @@
   <meta charset="utf-8">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
-    body { font-family: Helvetica, Arial, sans-serif; color: #333; background: #fff; margin: 0; padding: 3rem 1rem; line-height: 1.5; }
+    body { font-family: 'Switzer', ui-sans-serif, system-ui, sans-serif; font-size: 1.0625rem; color: #2c2820; background-color: #faf4e8; background-image: radial-gradient(900px 340px at 12% -100px, rgba(217, 155, 43, 0.14), transparent 65%), radial-gradient(760px 320px at 92% -40px, rgba(43, 106, 77, 0.10), transparent 62%); background-repeat: no-repeat; min-height: 100vh; margin: 0; padding: 3rem 1rem; line-height: 1.5; }
     main { max-width: 33rem; margin: 0 auto; }
-    h1 { font-weight: 500; border-bottom: 1px solid #eee; padding-bottom: 0.6rem; }
-    label { display: block; font-weight: 700; margin-top: 1rem; }
-    select, input { display: block; width: 100%; font: inherit; padding: 0.45rem 0.7rem; margin-top: 0.3rem; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
-    .hint { color: #737373; margin: 0.3rem 0 0; }
-    .actions { border-top: 1px solid #eee; margin-top: 1.5rem; padding-top: 1rem; text-align: center; }
-    button { font: inherit; color: #fff; background: #3d8b3d; border: 0; border-radius: 4px; padding: 0.5rem 1.5rem; cursor: pointer; }
+    h1, h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; text-align: center; margin: 0; }
+    h1 { font-size: 2.1rem; line-height: 1.14; margin-bottom: 1.5rem; }
+    h2 { font-size: 1.4rem; margin-bottom: 0.5rem; }
+    .card { background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 16px; padding: 1.5rem; box-shadow: 0 12px 28px rgba(74, 58, 28, 0.07); }
+    label { display: block; font-weight: 600; margin-top: 1rem; }
+    select, input { display: block; width: 100%; font: inherit; min-height: 2.75rem; padding: 0.45rem 0.7rem; margin-top: 0.3rem; border: 1px solid #d3c6ac; border-radius: 12px; background: #fffefb; color: #2c2820; }
+    .hint { color: #6d6558; font-size: 0.95rem; margin: 0.5rem 0 0; }
+    .actions { margin-top: 1.25rem; text-align: center; }
+    button { font: inherit; font-weight: 600; min-height: 2.75rem; color: #fff; background: #2b6a4d; border: 0; border-radius: 999px; padding: 0.6rem 2.2rem; cursor: pointer; }
+    button:hover { background: #1e4f39; }
+    select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px solid #2f7d6b; outline-offset: 2px; }
+    #error { color: #943a33; text-align: center; }
   </style>
   <title>Sign in | Oncology Symptom Tracker</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
 </head>
 <body>
   <main>
-    <h1>Patient Login</h1>
+    <h1>Oncology Symptom Tracker</h1>
+    <div class="card">
+    <h2>Patient Login</h2>
     
     <form id="picker" autocomplete="off">
       <label for="patient">Username</label>
@@ -76,6 +86,7 @@
       <div class="actions"><button type="submit">Login</button></div>
     </form>
     <p id="error"></p>
+    </div>
   </main>
   <script>
     function signIn(patientId) {
@@ -107,7 +118,7 @@
       redirectUri: "index.html",
       iss: sandboxIss
     }).catch(function (error) {
-      document.querySelector("h1").textContent = "Could not start sign-in";
+      document.querySelector("h2").textContent = "Could not start sign-in";
       document.getElementById("error").textContent = error.message || String(error);
     });
     }
