@@ -28,7 +28,7 @@ The problem is the gap between visits: symptoms that occur at home are often not
 - A de-identified CSV export that uses a random study ID.
 - Blood count trend charts and a recent-results table limited to selected LOINC codes.
 - Symptom entries included in the shared International Patient Summary, as Observation resources plus a patient-reported symptoms section.
-- Separate messages for a failed request ("Could not load this section") and an empty result ("None recorded").
+- Separate messages for a failed request ("Could not load this section") and an empty result ("No known allergies" for allergies, "None recorded" elsewhere).
 - Plain-language loading and error messages.
 - A fever check: home temperatures, with a "call your care team right away" alert at 100.4°F (38°C) or higher ([CDC guidance](https://www.cdc.gov/cancer-preventing-infections/patients/fever.html)). The app does not notify anyone.
 - A "Questions for my next visit" box. Questions and temperatures are included in the health link.
@@ -93,7 +93,7 @@ The client ID `my_web_app` tells the authorization server which application is a
 | `patient/MedicationRequest.read` | Read the patient's medication requests | Medications list |
 | `patient/Immunization.read` | Read the patient's immunizations | Immunizations list |
 
-All data scopes are read-only and limited to the one patient in context. The scopes granted can differ from the scopes requested: a server or the user can grant fewer, and the access token response lists what was actually granted. A resource whose scope was not granted cannot be read, so its section would show "Could not load this section" rather than "None recorded".
+All data scopes are read-only and limited to the one patient in context. The scopes granted can differ from the scopes requested: a server or the user can grant fewer, and the access token response lists what was actually granted. A resource whose scope was not granted cannot be read, so its section would show "Could not load this section" rather than "No known allergies" or "None recorded".
 
 #### End-to-end flow
 
@@ -109,7 +109,7 @@ The redirect URI must match the registered value exactly. Otherwise the authoriz
 
 ### Requirement 4: Accurate and understandable information
 
-Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says "Could not load this section", while a successful query with no resources says "None recorded". A missing allergy list is therefore never presented as "no known allergies". A single result with no value shows "Not recorded", so it is not mistaken for a normal value. The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
+Patient-facing sections use plain labels and show the source data without inventing clinical meaning. The app distinguishes a failed request from an empty result: a failed section says "Could not load this section", while a successful query with no resources says "No known allergies" in the allergy list and "None recorded" elsewhere. A failed allergy request is never presented as "No known allergies". This wording is a choice for the sandbox demonstration: an empty result does not confirm that a clinician asked about allergies, so real use would need that confirmed in the record. A single result with no value shows "Not recorded", so it is not mistaken for a normal value. The record view shows patient identity, results, problems, allergies, medications, and immunizations; the symptom view shows severity labels from None through Very severe and a PRO-CTCAE category for each symptom.
 
 The app states its limits in the interface and documentation. Results are limited to the LOINC codes the app requests, not the whole chart. Symptoms are patient-reported and stored locally. Sharing is manual. The app does not provide real-time provider monitoring, diagnosis, or treatment advice.
 
