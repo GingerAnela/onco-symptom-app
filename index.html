@@ -77,6 +77,8 @@
     .button-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.3rem; border-radius: 999px; background: var(--link); color: #ffffff; font-weight: 600; text-decoration: none; }
     .button-link:hover { background: var(--link-dark); color: #ffffff; }
     label { display: block; font-weight: 600; margin-top: 0.75rem; }
+    #nkaRow[hidden] { display: none; }
+    #nkaRow input { width: auto; margin-right: 0.4rem; }
     input[type="date"], input[type="time"], input[type="number"], select, textarea { font: inherit; width: 100%; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 12px; padding: 0.45rem 0.65rem; background: #fffefb; color: var(--text); }
     textarea { min-height: 6rem; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.04), 0 12px 28px rgba(74, 58, 28, 0.05); }
@@ -359,6 +361,7 @@
         <ul id="problems"></ul>
         <h3>Allergies</h3>
         <ul id="allergies"></ul>
+        <label id="nkaRow" hidden><input type="checkbox" id="nka"> I have no known allergies</label>
         <h3>Medications</h3>
         <ul id="medications"></ul>
         <h3>Immunizations</h3>
@@ -544,7 +547,7 @@
     // for the signed-in patient (client.patient.id). These fill the International Patient Summary.
     // READS: Condition.code, AllergyIntolerance.code, MedicationRequest.medication, Immunization.vaccineCode.
     // Student sees: four short lists (Problems, Allergies, Medications, Immunizations),
-    // "None recorded" for an empty list ("No known allergies" for Allergies), or "Could not load this section" if a search fails.
+    // "None recorded" for an empty list, or "Could not load this section" if a search fails.
     function loadSections(client) {
       var id = client.patient && client.patient.id;
       return Promise.all([
@@ -558,10 +561,30 @@
         summary.medications = rows[2];
         summary.immunizations = rows[3];
         fillList("problems", rows[0], function (item) { return codeText(item.code); });
-        fillList("allergies", rows[1], function (item) { return codeText(item.code); }, "No known allergies");
+        fillList("allergies", rows[1], function (item) { return codeText(item.code); });
+        setupNoKnownAllergies(id, rows[1]);
         fillList("medications", rows[2], medicationName);
         fillList("immunizations", rows[3], function (item) { return codeText(item.vaccineCode); });
       });
+    }
+
+    // Offers "No known allergies" only when the allergy list loaded and is empty.
+    // The patient has to tick the box; the choice stays in this browser and no record is changed.
+    function setupNoKnownAllergies(patientId, items) {
+      if (!items || items.length) return;
+      var key = "onco-nka:" + patientId;
+      var box = document.getElementById("nka");
+      function show() {
+        summary.noKnownAllergies = box.checked;
+        document.querySelector("#allergies li").textContent = box.checked ? "No known allergies (reported by patient)" : "None recorded";
+      }
+      try { box.checked = localStorage.getItem(key) === "yes"; } catch (error) { box.checked = false; }
+      box.onchange = function () {
+        try { localStorage.setItem(key, box.checked ? "yes" : "no"); } catch (error) { /* shown for this visit only */ }
+        show();
+      };
+      document.getElementById("nkaRow").hidden = false;
+      show();
     }
 
     // Searches one resource type for this patient. Returns a list, or null if the search failed.
@@ -573,8 +596,8 @@
     }
 
     // Writes one list of plain-text lines into the page.
-    // Student sees: one bullet per item, "None recorded" (or the empty text given), or "Could not load this section".
-    function fillList(id, items, label, emptyText) {
+    // Student sees: one bullet per item, "None recorded", or "Could not load this section".
+    function fillList(id, items, label) {
       var list = document.getElementById(id);
       list.textContent = "";
       if (items === null) {
@@ -585,7 +608,7 @@
       }
       if (!items.length) {
         var empty = document.createElement("li");
-        empty.textContent = emptyText || "None recorded";
+        empty.textContent = "None recorded";
         list.appendChild(empty);
         return;
       }
@@ -1707,6 +1730,16 @@
       var entries = [entry(patient)];
       var problems = (data.problems || []).map(entry);
       var allergies = (data.allergies || []).map(entry);
+      if (data.noKnownAllergies && !allergies.length) {
+        allergies = [entry({
+          resourceType: "AllergyIntolerance",
+          id: "no-known-allergies-" + patient.id,
+          clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] },
+          code: { coding: [{ system: "http://snomed.info/sct", code: "716186003", display: "No known allergy" }], text: "No known allergies" },
+          patient: { reference: "urn:uuid:" + patient.id },
+          asserter: { reference: "urn:uuid:" + patient.id }
+        })];
+      }
       var medications = (data.medications || []).map(entry);
       var immunizations = (data.immunizations || []).map(entry);
       var results = (data.results || []).map(entry);
