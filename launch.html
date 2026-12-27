@@ -23,7 +23,8 @@
     
     <form id="picker">
       <label for="patient">Username</label>
-      <select id="patient">
+      <select id="patient" required>
+        <option value="" selected disabled>Select patient</option>
         <option value="d39173c2-7dc5-4a08-aba0-3f14f6b70d94">Adán Pulido</option>
         <option value="d00b080d-706e-4cd8-ae87-6531e798b1fd">Ali Herman</option>
         <option value="9afe28dc-7ad5-4e90-b6a6-16123eae98c3">Andy Schaden</option>
@@ -110,9 +111,9 @@
     });
     }
 
-    // Default to Victor Salinas.
+    // Start on "Select patient" so a name has to be chosen.
     var list = document.getElementById("patient");
-    list.value = "htt-onc-crc-patient";
+    list.value = "";
     document.getElementById("picker").addEventListener("submit", function (event) {
       event.preventDefault();
       // Simulation only: one shared demo password, not real security.
