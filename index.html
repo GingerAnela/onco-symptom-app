@@ -57,7 +57,9 @@
     h2 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 0.4rem; }
     h3 { font-size: 1.12rem; margin: 1.2rem 0 0.3rem; }
     .eyebrow { font-family: 'Switzer', ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; font-weight: 600; color: var(--link); margin: 0 0 0.4rem; }
-    .affirmation { font-family: var(--font-display); font-weight: 500; font-size: 1.25rem; line-height: 1.35; color: var(--link); margin: 0.25rem 0 1rem; }
+    .affirmation { font-family: var(--font-display); font-weight: 600; font-size: 2.1rem; line-height: 1.14; letter-spacing: -0.01em; max-width: 22ch; text-wrap: balance; margin: 0 0 0.6rem; }
+    .affirmation-sub { max-width: 42rem; margin: 0 0 1.3rem; padding-bottom: 1.3rem; border-bottom: 1px solid var(--sage-line); }
+    .welcome { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.15rem; }
     .subtitle { color: var(--muted); margin: 0 0 0.75rem; max-width: 38rem; }
     section { margin-top: 2.25rem; scroll-margin-top: 1.5rem; }
     p { margin: 0.5rem 0; }
@@ -93,7 +95,7 @@
     .page-nav { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 1rem 0 0.25rem; }
     .page-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 0.95rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--link); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
     .page-nav a:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--link-dark); }
-    .identity-card { background: linear-gradient(140deg, #fffdf7 0%, #f5f8ef 100%); border-color: var(--sage-line); }
+    .identity-card { background: linear-gradient(140deg, #fffaf0 0%, #f4f7ec 55%, #f7efdc 100%); border-color: var(--line); border-radius: 26px; padding: 2.1rem 1.9rem; }
     .patient-name { font-family: var(--font-display); font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin: 0 0 1rem; }
     dl.identity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem 1rem; margin: 0; }
     dl.identity dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
@@ -176,6 +178,8 @@
       th, td { padding: 0.5rem 0.55rem; }
       dl.identity { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 0.75rem; }
       .patient-name { font-size: 1.5rem; }
+      .affirmation { font-size: 1.75rem; }
+      .identity-card { padding: 1.7rem 1.4rem; }
       figure.symptom-chart { padding: 0.8rem; }
     }
   </style>
@@ -212,9 +216,11 @@
       <section id="identity-section" aria-labelledby="identity-heading" hidden>
         <h2 id="identity-heading" class="sr-only">Patient</h2>
         <div class="card identity-card">
-          <p class="eyebrow">Welcome back</p>
+          <p class="eyebrow">Oncology symptom tracker</p>
+          <p class="affirmation">One step at a time, you are stronger than you know</p>
+          <p class="affirmation-sub">You are not alone. How you feel matters, and every day you show up counts.</p>
+          <p class="welcome">Welcome back</p>
           <p class="patient-name" id="id-name"></p>
-          <p class="affirmation">One day at a time. You are not alone, and how you feel matters.</p>
           <dl class="identity">
             <div><dt>Gender</dt><dd id="id-gender"></dd></div>
             <div><dt>Birth date</dt><dd id="id-birth"></dd></div>
