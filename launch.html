@@ -70,7 +70,7 @@
       </select>
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="off" required>
-      <p class="hint">This login is for demonstration purposes only. Any password is accepted. Do not enter a real password.</p>
+      <p class="hint">This login is for demonstration purposes only. The password for every test patient is 11111. Do not enter a real password.</p>
       <div class="actions"><button type="submit">Login</button></div>
     </form>
     <p id="error"></p>
@@ -115,6 +115,13 @@
     list.value = "htt-onc-crc-patient";
     document.getElementById("picker").addEventListener("submit", function (event) {
       event.preventDefault();
+      // Simulation only: one shared demo password, not real security.
+      var error = document.getElementById("error");
+      if (document.getElementById("password").value !== "11111") {
+        error.textContent = "Incorrect password. For this simulation, use 11111.";
+        return;
+      }
+      error.textContent = "";
       signIn(list.value);
     });
     // The SMART Launcher supplies its own iss, so skip the list then.
