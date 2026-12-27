@@ -77,7 +77,7 @@
     .button-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.3rem; border-radius: 999px; background: var(--link); color: #ffffff; font-weight: 600; text-decoration: none; }
     .button-link:hover { background: var(--link-dark); color: #ffffff; }
     label { display: block; font-weight: 600; margin-top: 0.75rem; }
-    input[type="date"], input[type="time"], select, textarea { font: inherit; width: 100%; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 12px; padding: 0.45rem 0.65rem; background: #fffefb; color: var(--text); }
+    input[type="date"], input[type="time"], input[type="number"], select, textarea { font: inherit; width: 100%; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 12px; padding: 0.45rem 0.65rem; background: #fffefb; color: var(--text); }
     textarea { min-height: 6rem; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 1px 2px rgba(74, 58, 28, 0.04), 0 12px 28px rgba(74, 58, 28, 0.05); }
     .intro-card { margin-top: 1.1rem; }
@@ -247,6 +247,18 @@
         </div>
         <p class="today-line" id="today-summary">No entries today yet.</p>
 
+        <form id="temp-form" class="card tracker-form" novalidate style="margin-bottom:1rem">
+          <h3>Fever check</h3>
+          <p class="date">During chemotherapy, a temperature of 100.4°F (38°C) or higher needs a call to your care team right away (<a href="https://www.cdc.gov/cancer-preventing-infections/patients/fever.html" target="_blank" rel="noopener noreferrer">CDC guidance</a>).</p>
+          <label for="temp-value">Temperature now (°F)</label>
+          <input type="number" id="temp-value" min="90" max="110" step="0.1" inputmode="decimal">
+          <p><button type="submit">Save temperature</button></p>
+          <p id="temp-alert" class="notice error" role="alert" hidden></p>
+          <p id="temp-status" class="date" role="status"></p>
+          <ul id="temp-list"></ul>
+          <p class="fine">This app does not contact anyone for you and does not replace medical advice. If you feel very unwell, call even if your temperature is lower.</p>
+        </form>
+
         <form id="symptom-form" class="card tracker-form" novalidate>
           <h3>Add a symptom</h3>
           <p class="date" id="symptom-storage-note">Saved only in this browser on this device.</p>
@@ -353,9 +365,16 @@
         <ul id="immunizations"></ul>
       </section>
 
+      <section id="questions-section" aria-labelledby="questions-heading" hidden>
+        <h2 id="questions-heading">Questions for my next visit</h2>
+        <label for="visit-questions">Write anything you want to ask your care team</label>
+        <textarea id="visit-questions" maxlength="2000"></textarea>
+        <p id="questions-status" class="date" role="status">Saved in this browser as you type. Included when you create a health link.</p>
+      </section>
+
       <section id="share-section" aria-labelledby="share-heading" hidden>
         <h2 id="share-heading">SMART Health Link</h2>
-        <p>Creates an encrypted copy of this summary, including your symptom entries, and a SMART Health Link that points to it. Share the link or QR code with your care team. Sandbox data only.</p>
+        <p>Creates an encrypted copy of this summary, including your symptom entries, temperatures and visit questions, and a SMART Health Link that points to it. Share the link or QR code with your care team. Sandbox data only.</p>
         <p><button id="share" type="button" disabled>Create health link</button></p>
         <p id="share-status" role="status" class="date"></p>
         <div id="share-result" hidden>
@@ -402,6 +421,7 @@
           summary.patient = patient;
           showIdentity(patient);
           initSymptomTracker(patient, client.patient && client.patient.id);
+          initVisitExtras(patient.id || client.patient.id);
           return Promise.all([loadResults(client), loadSections(client)]).then(enableShare);
         }, function (error) {
           showPageError("We could not load your patient information. " + plainError(error));
@@ -460,6 +480,7 @@
       document.getElementById("results-section").hidden = false;
       document.getElementById("summary-section").hidden = false;
       document.getElementById("share-section").hidden = false;
+      document.getElementById("questions-section").hidden = false;
       document.getElementById("id-name").textContent = formatName(patient);
       document.getElementById("id-gender").textContent = patient.gender || NOT_RECORDED;
       document.getElementById("id-birth").textContent = patient.birthDate || NOT_RECORDED;
@@ -1520,6 +1541,86 @@
       return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     }
 
+    // Fever check and visit questions. Both are stored only in this browser,
+    // one set per patient, and are added to the shared summary.
+    var FEVER_F = 100.4;
+    function initVisitExtras(patientId) {
+      var tempKey = "onco-temps:" + patientId;
+      var questionKey = "onco-questions:" + patientId;
+      var box = document.getElementById("visit-questions");
+      var temps = [];
+      try {
+        temps = JSON.parse(localStorage.getItem(tempKey) || "[]");
+        box.value = localStorage.getItem(questionKey) || "";
+      } catch (error) { temps = []; }
+      summary.temps = temps;
+      summary.questions = box.value;
+
+      function show() {
+        var list = document.getElementById("temp-list");
+        list.textContent = "";
+        temps.slice(-5).reverse().forEach(function (t) {
+          var item = document.createElement("li");
+          item.textContent = t.f.toFixed(1) + " °F · " + formatSymptomDate(t.at) + " at " + formatSymptomTime(t.at) + " ";
+          var remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "link-button";
+          remove.textContent = "Remove";
+          remove.addEventListener("click", function () {
+            temps.splice(temps.indexOf(t), 1);
+            save();
+            document.getElementById("temp-status").textContent = "Temperature removed.";
+          });
+          item.appendChild(remove);
+          list.appendChild(item);
+        });
+        // The alert stays up for 24 hours after any fever reading.
+        var fever = temps.filter(function (t) { return t.f >= FEVER_F && Date.now() - t.at < 86400000; }).pop();
+        var alertBox = document.getElementById("temp-alert");
+        alertBox.hidden = !fever;
+        alertBox.textContent = fever
+          ? "Call your care team right away. You recorded " + fever.f.toFixed(1) + " °F. A fever during chemotherapy can be a medical emergency. If you cannot reach them, go to the emergency room and say you are on chemotherapy."
+          : "";
+      }
+      function save() {
+        summary.temps = temps;
+        try { localStorage.setItem(tempKey, JSON.stringify(temps)); } catch (error) { noteStorageIssue(); }
+        show();
+      }
+      document.getElementById("temp-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var input = document.getElementById("temp-value");
+        var status = document.getElementById("temp-status");
+        var f = Number(input.value);
+        if (!(f >= 90 && f <= 110)) {
+          status.textContent = "Enter a temperature in °F between 90 and 110.";
+          return;
+        }
+        temps.push({ f: f, at: Date.now() });
+        input.value = "";
+        status.textContent = "Saved " + f.toFixed(1) + " °F.";
+        save();
+      });
+      box.addEventListener("input", function () {
+        summary.questions = box.value;
+        try { localStorage.setItem(questionKey, box.value); } catch (error) { noteStorageIssue(); }
+      });
+      show();
+    }
+
+    function temperatureObservation(t, patientId) {
+      return {
+        resourceType: "Observation",
+        status: "final",
+        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "vital-signs" }] }],
+        code: loincCode("8310-5", "Body temperature"),
+        subject: { reference: "urn:uuid:" + patientId },
+        effectiveDateTime: new Date(t.at).toISOString(),
+        valueQuantity: { value: t.f, unit: "°F", system: "http://unitsofmeasure.org", code: "[degF]" },
+        note: [{ text: "Patient-reported home temperature." }]
+      };
+    }
+
     // Builds the SMART Health Link when the user presses "Create health link".
     // REQUESTS: creates a hosted file slot on the public SHL demo API (api.vaxx.link)
     // and uploads the encrypted summary there. Only encrypted text leaves the browser.
@@ -1612,7 +1713,8 @@
       var symptoms = (data.symptoms || []).map(function (item) {
         return symptomObservation(item, patient.id);
       }).map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results, symptoms);
+      var temps = (data.temps || []).map(function (t) { return temperatureObservation(t, patient.id); }).map(entry);
+      entries = entries.concat(problems, allergies, medications, immunizations, results, symptoms, temps);
 
       var composition = {
         resourceType: "Composition",
@@ -1631,6 +1733,18 @@
           textSection("Patient-reported symptoms", symptoms)
         ]
       };
+      if (temps.length) {
+        composition.section.push(ipsSection("Vital signs", "8716-3", temps));
+      }
+      var questions = (data.questions || "").trim();
+      if (questions) {
+        var safe = questions.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>");
+        composition.section.push({
+          title: "Patient questions for next visit",
+          code: { coding: [{ system: LOINC, code: "34109-9", display: "Note" }], text: "Patient questions for next visit" },
+          text: { status: "additional", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">" + safe + "</div>" }
+        });
+      }
       entries.unshift(entry(composition));
 
       return {

@@ -1,6 +1,6 @@
 # Oncology Symptom Tracker
 
-A patient-facing SMART on FHIR app for GitHub Pages. Patients sign in to the SMART Health IT R4 sandbox, review their record, and record cancer treatment symptoms between visits. Entries feed a longitudinal chart, toxicity-category filters, a de-identified CSV export, and an encrypted SMART Health Link that includes the symptom history.
+A patient-facing SMART on FHIR app for GitHub Pages. Test patients sign in through a simulated patient login and the SMART Health IT R4 sandbox, review their record, and record cancer treatment symptoms between visits. Entries feed a longitudinal chart, toxicity-category filters, a de-identified CSV export, and an encrypted SMART Health Link that includes the symptom history.
 
 The app is read-only against FHIR. It does not write to the medical record.
 
@@ -11,7 +11,7 @@ These sections map the app and repository to the five required HL7 recording are
 
 ### Requirement 1: Working app and clear purpose
 
-The app is a patient-facing oncology symptom tracker built on SMART on FHIR. A patient signs in through the SMART Health IT R4 sandbox, reviews record data the app is allowed to read, and records symptoms between visits using a date, time, symptom, and PRO-CTCAE severity. The app turns those entries into a longitudinal chart, category filters, summary statistics, a de-identified CSV, and a shareable International Patient Summary.
+The app is a patient-facing oncology symptom tracker built on SMART on FHIR. A patient signs in (simulated in this demo, with authorization by the SMART Health IT R4 sandbox), reviews record data the app is allowed to read, and records symptoms between visits using a date, time, symptom, and PRO-CTCAE severity. The app turns those entries into a longitudinal chart, category filters, summary statistics, a de-identified CSV, and a shareable International Patient Summary.
 
 **Intended user:** patients in cancer treatment, using the app between visits.
 
@@ -30,6 +30,9 @@ The problem is the gap between visits: symptoms that occur at home are often not
 - Symptom entries included in the shared International Patient Summary, as Observation resources plus a patient-reported symptoms section.
 - Separate messages for a failed request ("Could not load this section") and an empty result ("None recorded").
 - Plain-language loading and error messages.
+- A fever check: home temperatures, with a "call your care team right away" alert at 100.4°F (38°C) or higher ([CDC guidance](https://www.cdc.gov/cancer-preventing-infections/patients/fever.html)). The app does not notify anyone.
+- A "Questions for my next visit" box. Questions and temperatures are included in the health link.
+- A simulated patient login listing 43 sandbox test patients with a cancer condition.
 - An optional patient picker at `launch/launch.html`.
 
 ### Requirement 2: FHIR data retrieval and use
@@ -65,11 +68,11 @@ This is a patient standalone launch, not an EHR launch. `launch.html` constructs
 
 In production, the app is registered with the organization that operates the authorization server for the FHIR endpoint named by `iss`. Registration binds the client ID to the exact redirect URI. This demo uses the sandbox public client `my_web_app`, so no client secret is stored in the repository.
 
-The app completes the SMART authorization-code flow. The browser is sent to the authorization server named by `iss`; after the user authorizes the request, the app returns to `index.html` with an authorization code and state. `FHIR.oauth2.ready()` completes the token exchange and supplies the authorized client and patient context. The app does not read from an open FHIR server or skip authorization.
+The app completes the SMART authorization-code flow. The browser is sent to the authorization server named by `iss`; after the user authorizes the request, the app returns to `index.html` with an authorization code and state. `FHIR.oauth2.ready()` completes the token exchange and supplies the authorized client and patient context. The app does not read from an open FHIR server or skip SMART authorization. When the patient is chosen on the app's simulated login, the sandbox's own sign-in screen is skipped, but the Approve screen and authorization code exchange still happen.
 
 #### Launch type, `iss`, and discovery
 
-The app starts a patient standalone launch: the user opens `launch.html` directly rather than being launched from inside an EHR. Because no EHR supplies a server address or patient, `launch.html` builds the `iss` itself. The sandbox reads the encoded launch options in the `iss` path; the first option, `3`, tells it to show a patient sign-in. The patient is chosen at that sign-in, and the `launch/patient` scope asks the server to return that patient as launch context.
+The app starts a patient standalone launch: the user opens `launch.html` directly rather than being launched from inside an EHR. Because no EHR supplies a server address or patient, `launch.html` builds the `iss` itself. The sandbox reads the encoded launch options in the `iss` path; the first option, `3`, selects a patient standalone launch. In this demo the patient is chosen on the simulated login in `launch.html`, which tells the sandbox to skip its own sign-in screen, and the `launch/patient` scope asks the server to return that patient as launch context.
 
 The `fhir-client` library (version 3.0.1, loaded from jsDelivr) uses the `iss` to find the server's authorization and token endpoints. SMART servers publish these in a discovery document at `.well-known/smart-configuration` under the FHIR base URL, so the app does not hard-code them.
 
@@ -112,7 +115,7 @@ The app states its limits in the interface and documentation. Results are limite
 
 ### Requirement 5: Responsible development
 
-Development used synthetic sandbox data only. The app is read-only against FHIR, requests the minimum read scopes needed for the features it demonstrates, and does not write to the medical record. Access tokens and token responses are not displayed in the interface or documentation. The recording avoids showing tokens, passwords, or secrets.
+Development used synthetic sandbox data only. The app is read-only against FHIR, requests the minimum read scopes needed for the features it demonstrates, and does not write to the medical record. Access tokens and token responses are not displayed in the interface or documentation. The recording avoids showing tokens or secrets. The login screen is a simulation: its shared demo password (11111) is visible in the page source and is not security. A real deployment must remove the patient list and password box and use the health system's authorization server.
 
 Symptom data stays in the browser unless the patient exports a CSV or creates a health link. The CSV uses a random study ID and omits direct identifiers, but it is not automatically anonymous; small samples and exact dates can still permit re-identification. A health link uploads an encrypted copy of the summary, including symptom entries, to the public SHL demo server at `api.vaxx.link`, a third-party service. The decryption key is only in the link, but the demonstration uses sandbox data only. Research use requires IRB or privacy review, consent, retention rules, and a production architecture with authentication and audit logging.
 
@@ -151,13 +154,13 @@ What works today: the app encrypts the summary in the browser, uploads it to the
 ## Run the deployed app
 
 1. Open the [patient sign-in page](https://gingeranela.github.io/onco-symptom-app/launch.html).
-2. `launch.html` starts a **patient standalone** launch against the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) and sends the browser to the sandbox sign-in.
-3. On the sandbox sign-in page, choose a test patient and approve the read-only scopes. No client secret or API key is required for this public client.
+2. On **Patient Login**, choose a name under **Username**, enter the demo password `11111`, and select **Login**.
+3. `launch.html` starts a **patient standalone** launch against the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). On the sandbox page, select **Approve** for the read-only scopes. No client secret or API key is required for this public client.
 4. The browser returns to `index.html`. The app exchanges the authorization code for a token, reads the patient context, and shows the record and symptom tracker.
 5. A successful launch ends on **My oncology summary**, which shows the patient's name, gender, birth date, and age, followed by the Symptom tracker, Recent results, and the summary sections.
 6. To test a health link, select **Create health link** and open the link or scan the QR code in a SMART Health Link viewer. See [SMART Health Link](#smart-health-link).
 
-**Settings to enter:** none. The client ID (`my_web_app`), scopes, and redirect URI are fixed in `launch.html` and listed under Requirement 3. On the sandbox page, choose any test patient and approve the scopes.
+**Settings to enter:** none. The client ID (`my_web_app`), scopes, and redirect URI are fixed in `launch.html` and listed under Requirement 3. On the login page, choose any listed test patient, then approve the scopes.
 
 Use sandbox data only. Do not enter real patient information.
 
@@ -197,6 +200,8 @@ The sandbox does not implement `Patient/$summary`, so `index.html` assembles the
 4. Select **Save symptom**. The stats, chart, and entry history update immediately.
 5. Use the toxicity-category chips to focus the chart and history. **All categories** restores the full view.
 6. Use **Remove** on an entry to delete it from this browser.
+7. Under **Fever check**, enter a temperature in °F. At 100.4 or higher the alert stays up for 24 hours unless the reading is removed.
+8. Type under **Questions for my next visit**. Temperatures and questions stay in this browser and are not part of the CSV export.
 
 The severity scale and toxicity categories follow the [NCI PRO-CTCAE](https://healthcaredelivery.cancer.gov/pro-ctcae/) framework. The tracker supports care conversations. It does not replace advice from a care team.
 
@@ -234,6 +239,11 @@ The export is de-identified by design, but it is not automatically anonymous. Ex
 3. Copy the full link or scan the QR code. Open it in a SMART Health Link viewer such as the [TCP dev viewer](https://viewer.tcpdev.org/). Select **Paste Link** and paste the entire link, including the long string after `#shlink:/`, or select **Use Your Camera** to scan the QR code. Do not open the viewer's bare address on its own, because that opens an empty link. Nothing needs to be committed to the repository.
 
 Each new link creates a new encrypted file and a new key. The decryption key is part of the link, so anyone who has the link can open the summary. The payload uses sandbox data only. Do not use it with real patient information.
+
+## Future work
+
+- A language setting, starting with Spanish, with translations checked by a qualified reviewer, especially safety messages. Record text from the FHIR server may still be in English.
+- A larger-text setting.
 
 ## Real-time monitoring limits
 
